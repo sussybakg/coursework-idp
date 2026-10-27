@@ -1,26 +1,46 @@
 package org.coursework;
 
-import org.coursework.mapper.UserMapper;
-import org.coursework.network.Operation;
-import org.coursework.network.Request;
-import org.coursework.network.Response;
-import org.coursework.user.*;
+import lombok.extern.log4j.Log4j2;
+import org.coursework.config.HibernateConfiguration;
+import org.coursework.config.ServerConfig;
+import org.coursework.exception.BadEnvVariableException;
+import org.coursework.network.action.*;
+import org.coursework.network.dispatch.RequestDispatcher;
+import org.coursework.network.protocol.Operation;
+import org.coursework.network.server.Server;
+import org.coursework.user.UserMapper;
+import org.coursework.user.UserRepository;
+import org.coursework.user.UserService;
+import org.hibernate.SessionFactory;
 
+import java.util.Map;
+
+@Log4j2
 public class Main {
     public static void main(String[] args) {
-        UserController userController = new UserController();
-        Request reg_request = new Request(1, Operation.REGISTER, "{\"username\":\"admin\", \"password\":\"adminpass\"}");
-        Request log_request = new Request(2, Operation.LOGIN, "{\"username\":\"admin\", \"password\":\"adminpass\"}");
+        ServerConfig serverConfig;
+        try{
+            serverConfig = new ServerConfig();
+        } catch (BadEnvVariableException e){
+            log.error("Ошибка чтения переменных окружения", e);
+            return;
+        }
 
-        System.out.println(reg_request.getData());
-        Response reg_response = userController.register(reg_request);
-        System.out.println(reg_response.getId());
-        System.out.println(reg_response.getMessage());
-        System.out.println(reg_response.getData());
-
-        Response log_response = userController.login(reg_request);
-        System.out.println(log_response.getId());
-        System.out.println(log_response.getMessage());
-        System.out.println(log_response.getData());
+        try (SessionFactory sessionFactory = HibernateConfiguration.create(serverConfig)) {
+            UserRepository userRepository = new UserRepository(sessionFactory);
+            UserService userService = new UserService(userRepository);
+            UserMapper userMapper = new UserMapper();
+            Map <Operation, Action> actions = Map.of(
+                    Operation.LOGIN, new LoginAction(userService, userMapper),
+                    Operation.REGISTER, new RegisterAction(userService, userMapper),
+                    Operation.DISCONNECT, new DisconnectAction(userService, userMapper),
+                    Operation.LOGOUT, new LogoutAction(userService, userMapper)
+            );
+            RequestDispatcher requestDispatcher = new RequestDispatcher(actions);
+            int port = serverConfig.getServerPort();
+            int maxUsers = serverConfig.getMaxUsers();
+            Server server = new Server(port, maxUsers, requestDispatcher);
+            server.serve();
+        }
     }
 }

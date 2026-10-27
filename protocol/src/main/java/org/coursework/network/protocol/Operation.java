@@ -1,4 +1,4 @@
-package org.coursework.network;
+package org.coursework.network.protocol;
 
 public enum Operation {
     UPLOAD,
@@ -12,7 +12,8 @@ public enum Operation {
     LOGIN,
     REGISTER,
     DISCONNECT,
+    LOGOUT,
     DELETE_USER,
     GET_HISTORY,
-    FIND_DUPLICATES,
+    FIND_DUPLICATES;
 }

@@ -4,22 +4,27 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Getter
-@Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "users")
 public class User {
     @Id
     @GeneratedValue(strategy=GenerationType.SEQUENCE)
+    @Column(nullable = false)
     private long id;
+    @Column(unique = true, nullable = false)
     private String username;
-    private String password;
+    @Column(nullable = false)
+    private String hashedPassword;
+    @Enumerated(EnumType.STRING)
+    @Setter
+    @Column(nullable = false)
     private Role role;
 
     @Builder
-    public User(String username, String password, Role role) {
+    public User(String username, String hashedPassword, Role role) {
         this.username = username;
-        this.password = password;
+        this.hashedPassword = hashedPassword;
         this.role = role;
     }
 }

@@ -6,6 +6,7 @@ import java.util.Optional;
 
 public class UserService {
     private final UserRepository userRepository;
+    private static final String DUMMY_HASH = PasswordEncoder.encode("dummy-password");
 
     public UserService(UserRepository userRepository) {
         this.userRepository = userRepository;
@@ -15,7 +16,7 @@ public class UserService {
         return userRepository.save(
                 new User(username,
                         PasswordEncoder.encode(password),
-                        Role.USER)
+                        Role.EMPLOYEE)
         );
     }
 
@@ -23,8 +24,15 @@ public class UserService {
         return userRepository.findByUsername(username);
     }
 
-    public boolean check(String username, String password) {
+    public Optional<Principal> authenticate(String username, String password) {
         Optional<User> user = userRepository.findByUsername(username);
-        return user.isPresent() && PasswordEncoder.check(password, user.get().getPassword());
+
+        String hash = user.map(User::getHashedPassword).orElse(DUMMY_HASH);
+        boolean ok = PasswordEncoder.check(password, hash);
+        return user.filter(u -> ok).map(Principal::from);
+    }
+
+    public void deleteByUsername(String username){
+        userRepository.deleteByUsername(username);
     }
 }
