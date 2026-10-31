@@ -16,7 +16,7 @@ public class UserService {
         return userRepository.save(
                 new User(username,
                         PasswordEncoder.encode(password),
-                        Role.EMPLOYEE)
+                        Role.USER)
         );
     }
 

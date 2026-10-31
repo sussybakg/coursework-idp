@@ -1,9 +1,10 @@
 package org.coursework.user;
 
 public enum Role {
-    EMPLOYEE,
+    USER,
     ADMIN,
+    SECURITY_ADMIN,
+    ANALYST,
     GUEST,
-    MANAGER,
-
+    SUPERVISOR,
 }

@@ -6,6 +6,7 @@ import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
 import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
+import org.coursework.user.Permission;
 import org.coursework.user.UserMapper;
 import org.coursework.user.UserService;
 
@@ -23,5 +24,10 @@ public class DisconnectAction extends UserAction {
                 "Соединение успешно разорвано",
                 null),
                 new SessionChange.Close());
+    }
+
+    @Override
+    public Permission getPermission() {
+        return Permission.LOGIN_LOGOUT_DISCONNECT;
     }
 }

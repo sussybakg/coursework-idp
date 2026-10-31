@@ -17,20 +17,20 @@ public class RegisterAction extends UserAction {
 
     @Override
     public DispatchResult execute(Request request, RequestContext context) {
-        try {
-            UserCredentials credentials = userMapper.readCredentials(request);
+        UserCredentials credentials = userMapper.readCredentials(request);
 
-            User user = userService.save(credentials.getUsername(), credentials.getPassword());
-            log.info("Зарегистрирован пользователь с username = {}", user.getUsername());
-            return new DispatchResult(new Response(
-                    request.getId(),
-                    true,
-                    "Регистрация прошла успешно",
-                    String.valueOf(user.getId())),
-                    new SessionChange.None());
-        } catch (ServerException e) {
-            log.error("Не удалось зарегистрировать пользователя", e);
-            return failure(request, "Не удалось зарегистрироваться");
-        }
+        User user = userService.save(credentials.getUsername(), credentials.getPassword());
+        log.info("Зарегистрирован пользователь с username = {}", user.getUsername());
+        return new DispatchResult(new Response(
+                request.getId(),
+                true,
+                "Регистрация прошла успешно",
+                String.valueOf(user.getId())),
+                new SessionChange.None());
+    }
+
+    @Override
+    public Permission getPermission() {
+        return Permission.USER_MANAGE;
     }
 }

@@ -1,35 +1,45 @@
 package org.coursework.network.dispatch;
 
-import org.coursework.network.action.*;
+import org.coursework.exception.ServerException;
+import org.coursework.network.action.Action;
 import org.coursework.network.protocol.Operation;
 import org.coursework.network.protocol.Request;
-import org.coursework.network.protocol.Response;
-import org.coursework.network.session.SessionChange;
-import org.coursework.user.UserMapper;
-import org.coursework.user.UserService;
+import org.coursework.user.Permission;
+import org.coursework.user.Role;
 
 import java.util.Map;
+import java.util.Set;
 
 public class RequestDispatcher {
     private final Map<Operation, Action> actions;
+    private final RolePermissionRegistry rolePermissionRegistry;
+    private final ExceptionTranslator translator;
 
-    public RequestDispatcher(Map<Operation, Action> actions) {
+    public RequestDispatcher(Map<Operation, Action> actions, RolePermissionRegistry rolePermissionRegistry, ExceptionTranslator translator) {
         this.actions = actions;
+        this.rolePermissionRegistry = rolePermissionRegistry;
+        this.translator = translator;
     }
 
     public DispatchResult dispatch(Request request, RequestContext context) {
         Action action = actions.get(request.getOperation());
 
         if (action == null) {
-            return new DispatchResult(new Response(
-                    request.getId(),
-                    false,
-                    "Неизвестная операция",
-                    null),
-                    new SessionChange.None());
+            return translator.translate(request, "Неизвестная операция");
         }
 
-        return action.execute(request, context);
-    }
+        Role clientRole = context.isAuthenticated() ? context.principal().role() : Role.GUEST;
+        Set<Permission> permissions = rolePermissionRegistry.getPermissions(clientRole);
+        if (!permissions.contains(action.getPermission())) {
+            return translator.translate(request, "Недостаточно прав для выполнения операции");
+        }
 
+        try {
+            return action.execute(request, context);
+        } catch (ServerException e) {
+            return translator.translate(request, e);
+        } catch (Exception e) {
+            return translator.translate(request, "Внутренняя ошибка сервера", e);
+        }
+    }
 }

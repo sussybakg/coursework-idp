@@ -19,4 +19,13 @@ public class UserMapper {
             throw new BadRequestException("Не удалось прочитать поля запроса", e);
         }
     }
+    public String readUsername(Request request) {
+        try {
+            return mapper.readTree(request.getData()).get("username").asString();
+        } catch (JacksonException e) {
+            throw new BadRequestException("Не удалось преобразовать значения полей запроса", e);
+        } catch (NullPointerException e) {
+            throw new BadRequestException("Не удалось прочитать поля запроса", e);
+        }
+    }
 }
