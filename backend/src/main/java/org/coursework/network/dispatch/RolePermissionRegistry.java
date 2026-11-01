@@ -30,8 +30,6 @@ public class RolePermissionRegistry {
                 ),
                 Role.GUEST, Set.of(
                         Permission.DOCUMENT_READ,
-                        Permission.DOCUMENT_CREATE,
-                        Permission.DOCUMENT_DELETE,
                         Permission.LOGIN_LOGOUT_DISCONNECT
                 ),
                 Role.SUPERVISOR, Set.of(

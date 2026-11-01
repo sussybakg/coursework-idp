@@ -11,9 +11,13 @@ import java.util.Optional;
 
 public class HibernateUserRepository implements UserRepository{
     private final SessionFactory sessionFactory;
+    private final String defaultUsername;
+    private final String defaultPassword;
 
-    public HibernateUserRepository(SessionFactory sessionFactory) {
+    public HibernateUserRepository(SessionFactory sessionFactory, String defaultUsername, String defaultPassword) {
         this.sessionFactory = sessionFactory;
+        this.defaultUsername = defaultUsername;
+        this.defaultPassword = defaultPassword;
     }
 
     public Optional<User> findByUsername(String username) {
@@ -73,8 +77,8 @@ public class HibernateUserRepository implements UserRepository{
 
             if (userCount == 0) {
                 User admin = new User(
-                        "admin",
-                        BCrypt.hashpw("adminpass", BCrypt.gensalt()),
+                        defaultUsername,
+                        BCrypt.hashpw(defaultPassword, BCrypt.gensalt()),
                         Role.ADMIN
                 );
 

@@ -10,10 +10,7 @@ import org.coursework.network.dispatch.RequestDispatcher;
 import org.coursework.network.dispatch.RolePermissionRegistry;
 import org.coursework.network.protocol.Operation;
 import org.coursework.network.server.Server;
-import org.coursework.user.UserMapper;
-import org.coursework.user.HibernateUserRepository;
-import org.coursework.user.UserRepository;
-import org.coursework.user.UserService;
+import org.coursework.user.*;
 import org.hibernate.SessionFactory;
 
 import java.util.Map;
@@ -39,13 +36,14 @@ public class Main {
     }
 
     private static Server createServer(SessionFactory sessionFactory, ServerConfig serverConfig) {
-        UserRepository userRepository = new HibernateUserRepository(sessionFactory);
+        UserRepository userRepository = new HibernateUserRepository(sessionFactory, serverConfig.getDefaultUsername(), serverConfig.getDefaultPassword());
         userRepository.init();
         UserService userService = new UserService(userRepository);
         UserMapper userMapper = new UserMapper();
+        UserValidator userValidator = new UserValidator();
         Map <Operation, Action> actions = Map.of(
                 Operation.LOGIN, new LoginAction(userService, userMapper),
-                Operation.REGISTER, new RegisterAction(userService, userMapper),
+                Operation.REGISTER, new RegisterAction(userService, userMapper, userValidator),
                 Operation.DISCONNECT, new DisconnectAction(userService, userMapper),
                 Operation.LOGOUT, new LogoutAction(userService, userMapper),
                 Operation.DELETE_USER, new DeleteUserAction(userService, userMapper)

@@ -17,6 +17,8 @@ public class ServerConfig {
     private final int serverPort;
     private final int maxUsers;
     private final int soTimeout;
+    private final String defaultUsername;
+    private final String defaultPassword;
 
     public ServerConfig() {
         dbUrl = dotenv.get("DB_URL");
@@ -36,6 +38,8 @@ public class ServerConfig {
             serverPort = Integer.parseInt(dotenv.get("SERVER_PORT", "6666"));
             maxUsers = Integer.parseInt(dotenv.get("MAX_USERS", "5"));
             soTimeout = Integer.parseInt(dotenv.get("SO_TIMEOUT", "120000"));
+            defaultUsername = dotenv.get("DEFAULT_USERNAME", "admin");
+            defaultPassword = dotenv.get("DEFAULT_PASSWORD", "adminpass");
         } catch (NumberFormatException e) {
             throw new BadEnvVariableException("Не удалось прочитать переменные окружения (неверный формат)");
         }

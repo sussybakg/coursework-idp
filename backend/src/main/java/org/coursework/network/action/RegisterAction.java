@@ -1,7 +1,6 @@
 package org.coursework.network.action;
 
 import lombok.extern.log4j.Log4j2;
-import org.coursework.exception.ServerException;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
@@ -11,13 +10,16 @@ import org.coursework.user.*;
 
 @Log4j2
 public class RegisterAction extends UserAction {
-    public RegisterAction(UserService userService, UserMapper userMapper) {
+    protected final UserValidator userValidator;
+    public RegisterAction(UserService userService, UserMapper userMapper, UserValidator userValidator) {
         super(userService, userMapper);
+        this.userValidator = userValidator;
     }
 
     @Override
     public DispatchResult execute(Request request, RequestContext context) {
         UserCredentials credentials = userMapper.readCredentials(request);
+        userValidator.validate(credentials);
 
         User user = userService.save(credentials.getUsername(), credentials.getPassword());
         log.info("Зарегистрирован пользователь с username = {}", user.getUsername());

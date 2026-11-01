@@ -1,0 +1,33 @@
+package org.coursework.client.user;
+
+import java.util.Map;
+import java.util.StringJoiner;
+
+/** Собирает плоский JSON-объект из строк. Нужен, чтобы кавычки и слеши в пароле не ломали запрос. */
+final class JsonObject {
+    private JsonObject() {}
+
+    static String of(Map<String, String> fields) {
+        StringJoiner json = new StringJoiner(",", "{", "}");
+        fields.forEach((key, value) -> json.add(quote(key) + ":" + quote(value)));
+        return json.toString();
+    }
+
+    private static String quote(String s) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (char c : s.toCharArray()) {
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> {
+                    if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
+                    else sb.append(c);
+                }
+            }
+        }
+        return sb.append('"').toString();
+    }
+}

@@ -21,7 +21,7 @@ public class HibernateConfiguration {
                         serverConfig.getDbPassword()
                 )
                 .showSql(serverConfig.isShowSql(), true, false)
-                .schemaToolingAction(Action.CREATE_DROP)
+                .schemaToolingAction(Action.UPDATE)
                 .createEntityManagerFactory();
 
         return INSTANCE;
