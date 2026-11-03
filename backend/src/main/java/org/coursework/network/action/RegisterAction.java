@@ -6,7 +6,12 @@ import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
 import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
-import org.coursework.user.*;
+import org.coursework.user.dto.UserCredentials;
+import org.coursework.user.entity.User;
+import org.coursework.user.enums.Permission;
+import org.coursework.user.service.UserService;
+import org.coursework.user.util.UserMapper;
+import org.coursework.user.util.UserValidator;
 
 @Log4j2
 public class RegisterAction extends UserAction {

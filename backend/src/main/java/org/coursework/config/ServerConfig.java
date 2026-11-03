@@ -6,6 +6,9 @@ import lombok.Getter;
 import org.coursework.exception.BadEnvVariableException;
 import org.coursework.exception.ServerException;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+
 @Getter
 public class ServerConfig {
     @Getter(AccessLevel.NONE)
@@ -19,6 +22,7 @@ public class ServerConfig {
     private final int soTimeout;
     private final String defaultUsername;
     private final String defaultPassword;
+    private final Path storageDir;
 
     public ServerConfig() {
         dbUrl = dotenv.get("DB_URL");
@@ -40,8 +44,13 @@ public class ServerConfig {
             soTimeout = Integer.parseInt(dotenv.get("SO_TIMEOUT", "120000"));
             defaultUsername = dotenv.get("DEFAULT_USERNAME", "admin");
             defaultPassword = dotenv.get("DEFAULT_PASSWORD", "adminpass");
+            storageDir = Path.of(dotenv.get("STORAGE_DIR", "uploads")).toAbsolutePath().normalize();
+        } catch (InvalidPathException e) {
+            throw new BadEnvVariableException("Не удалось прочитать переменную окружения STORAGE_DIR");
         } catch (NumberFormatException e) {
-            throw new BadEnvVariableException("Не удалось прочитать переменные окружения (неверный формат)");
+            throw new BadEnvVariableException("Не удалось прочитать числовые переменные окружения (неверный формат)");
+        } catch (Exception e) {
+            throw new BadEnvVariableException("Не удалось прочитать переменные окружения");
         }
     }
 }

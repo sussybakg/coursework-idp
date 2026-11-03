@@ -6,7 +6,7 @@ import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.dispatch.RequestDispatcher;
 import org.coursework.network.protocol.Request;
 import org.coursework.network.protocol.Response;
-import org.coursework.user.*;
+import org.coursework.user.dto.Principal;
 
 import java.io.EOFException;
 import java.io.IOException;

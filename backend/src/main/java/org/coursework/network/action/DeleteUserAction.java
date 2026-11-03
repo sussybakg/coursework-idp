@@ -1,19 +1,16 @@
 package org.coursework.network.action;
 
-import lombok.extern.java.Log;
 import lombok.extern.log4j.Log4j2;
 import org.coursework.exception.NotAuthorizedException;
 import org.coursework.exception.SelfDeleteException;
-import org.coursework.exception.ServerException;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
 import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
-import org.coursework.user.Permission;
-import org.coursework.user.UserCredentials;
-import org.coursework.user.UserMapper;
-import org.coursework.user.UserService;
+import org.coursework.user.enums.Permission;
+import org.coursework.user.util.UserMapper;
+import org.coursework.user.service.UserService;
 
 
 @Log4j2

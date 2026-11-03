@@ -17,4 +17,13 @@ public class Response implements Serializable {
     private boolean success;
     private String message;
     private String data;
+    private byte[] payload;
+
+    public Response(long id, boolean success, String message, String data) {
+        this.id = id;
+        this.success = success;
+        this.message = message;
+        this.data = data;
+        this.payload = null;
+    }
 }

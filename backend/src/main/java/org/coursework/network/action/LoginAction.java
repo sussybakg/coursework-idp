@@ -1,16 +1,18 @@
 package org.coursework.network.action;
 
 import lombok.extern.log4j.Log4j2;
-import org.coursework.exception.BadRequestException;
-import org.coursework.exception.InvalidCredentialsException;
-import org.coursework.exception.ServerException;
+import org.coursework.exception.UserNotFoundException;
 import org.coursework.exception.UserAlreadyLoggedInException;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
 import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
-import org.coursework.user.*;
+import org.coursework.user.dto.Principal;
+import org.coursework.user.dto.UserCredentials;
+import org.coursework.user.enums.Permission;
+import org.coursework.user.service.UserService;
+import org.coursework.user.util.UserMapper;
 
 import java.util.Optional;
 
@@ -36,7 +38,7 @@ public class LoginAction extends UserAction {
                     null),
                     new SessionChange.Authenticate(principalOpt.get()));
                 })
-                .orElseThrow(() -> new InvalidCredentialsException("Неверный логин или пароль"));
+                .orElseThrow(() -> new UserNotFoundException("Неверный логин или пароль"));
     }
 
     @Override

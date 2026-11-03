@@ -1,6 +1,6 @@
 package org.coursework.network.dispatch;
 
-import org.coursework.user.Principal;
+import org.coursework.user.dto.Principal;
 
 public record RequestContext (Principal principal) {
     public boolean isAuthenticated() {

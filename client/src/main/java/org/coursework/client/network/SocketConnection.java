@@ -36,10 +36,10 @@ public class SocketConnection implements Connection {
     }
 
     @Override
-    public synchronized Response send(Operation operation, String data) {
+    public synchronized Response send(Operation operation, String data, byte[] payload) {
         try {
             ensureConnected();
-            Request request = new Request(++lastRequestId, operation, data);
+            Request request = new Request(++lastRequestId, operation, data, payload);
             out.writeObject(request);
             out.flush();
 

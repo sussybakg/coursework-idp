@@ -2,6 +2,7 @@ package org.coursework.client.user;
 
 import org.coursework.client.network.Connection;
 import org.coursework.client.network.ConnectionException;
+import org.coursework.client.network.JsonObject;
 import org.coursework.network.protocol.Operation;
 
 import java.util.Map;

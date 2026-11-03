@@ -6,9 +6,9 @@ import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
 import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
-import org.coursework.user.Permission;
-import org.coursework.user.UserMapper;
-import org.coursework.user.UserService;
+import org.coursework.user.enums.Permission;
+import org.coursework.user.util.UserMapper;
+import org.coursework.user.service.UserService;
 
 @Log4j2
 public class DisconnectAction extends UserAction {

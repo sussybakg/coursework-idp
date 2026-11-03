@@ -1,7 +1,7 @@
 package org.coursework.network.dispatch;
 
-import org.coursework.user.Permission;
-import org.coursework.user.Role;
+import org.coursework.user.enums.Permission;
+import org.coursework.user.enums.Role;
 
 import java.util.Map;
 import java.util.Set;

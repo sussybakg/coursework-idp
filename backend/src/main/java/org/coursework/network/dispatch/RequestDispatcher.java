@@ -4,8 +4,8 @@ import org.coursework.exception.ServerException;
 import org.coursework.network.action.Action;
 import org.coursework.network.protocol.Operation;
 import org.coursework.network.protocol.Request;
-import org.coursework.user.Permission;
-import org.coursework.user.Role;
+import org.coursework.user.enums.Permission;
+import org.coursework.user.enums.Role;
 
 import java.util.Map;
 import java.util.Set;

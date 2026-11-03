@@ -1,6 +1,7 @@
 package org.coursework.config;
 
-import org.coursework.user.User;
+import org.coursework.document.entity.Document;
+import org.coursework.user.entity.User;
 import org.hibernate.SessionFactory;
 import org.hibernate.jpa.HibernatePersistenceConfiguration;
 import org.hibernate.tool.schema.Action;
@@ -14,7 +15,7 @@ public class HibernateConfiguration {
         }
 
         INSTANCE = new HibernatePersistenceConfiguration("IDP")
-                .managedClass(User.class)
+                .managedClasses(User.class, Document.class)
                 .jdbcUrl(serverConfig.getDbUrl())
                 .jdbcCredentials(
                         serverConfig.getDbUsername(),

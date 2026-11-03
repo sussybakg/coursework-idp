@@ -16,4 +16,13 @@ public class Request implements Serializable {
     private long id;
     private Operation operation;
     private String data;
+    private byte[] payload;
+
+    public Request(long id, Operation operation, String data) {
+        this.id = id;
+        this.operation = operation;
+        this.data = data;
+        this.payload = null;
+    }
+
 }

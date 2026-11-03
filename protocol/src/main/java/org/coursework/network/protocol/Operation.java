@@ -1,19 +1,25 @@
 package org.coursework.network.protocol;
 
 public enum Operation {
-    UPLOAD,
+    // document oriented operations
+    UPLOAD_DOCUMENT,
+    GET_DOCUMENT_LIST,
+    DOWNLOAD_DOCUMENT,
     DELETE_DOCUMENT,
+    FIND_DUPLICATES,
+
+    // user oriented operations
+    LOGIN,
+    REGISTER,
+    DISCONNECT,
+    LOGOUT,
+    DELETE_USER,
+
+    // analysis
     CLASSIFY,
     SUMMARIZE,
     VALIDATE,
     EXTRACT_VALUES,
     CREATE_REPORT,
     EXPORT,
-    LOGIN,
-    REGISTER,
-    DISCONNECT,
-    LOGOUT,
-    DELETE_USER,
-    GET_HISTORY,
-    FIND_DUPLICATES;
 }
