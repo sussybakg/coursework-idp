@@ -10,8 +10,8 @@ import org.coursework.user.dto.UserCredentials;
 import org.coursework.user.entity.User;
 import org.coursework.user.enums.Permission;
 import org.coursework.user.service.UserService;
-import org.coursework.user.util.UserMapper;
-import org.coursework.user.util.UserValidator;
+import org.coursework.user.mapper.UserMapper;
+import org.coursework.user.validator.UserValidator;
 
 @Log4j2
 public class RegisterAction extends UserAction {

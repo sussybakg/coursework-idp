@@ -1,4 +1,4 @@
-package org.coursework.user.util;
+package org.coursework.user.mapper;
 
 import org.coursework.exception.BadRequestException;
 import org.coursework.network.protocol.Request;

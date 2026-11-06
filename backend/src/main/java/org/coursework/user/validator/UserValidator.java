@@ -1,4 +1,4 @@
-package org.coursework.user.util;
+package org.coursework.user.validator;
 
 import org.coursework.exception.ValidationException;
 import org.coursework.user.dto.UserCredentials;

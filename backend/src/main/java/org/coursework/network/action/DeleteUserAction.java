@@ -9,7 +9,7 @@ import org.coursework.network.protocol.Request;
 import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
 import org.coursework.user.enums.Permission;
-import org.coursework.user.util.UserMapper;
+import org.coursework.user.mapper.UserMapper;
 import org.coursework.user.service.UserService;
 
 

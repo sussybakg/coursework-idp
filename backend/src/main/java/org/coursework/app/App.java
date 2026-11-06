@@ -4,12 +4,12 @@ import lombok.extern.log4j.Log4j2;
 import org.coursework.config.HibernateConfiguration;
 import org.coursework.config.ServerConfig;
 import org.coursework.document.repository.DocumentRepository;
-import org.coursework.document.repository.DocumentStorage;
+import org.coursework.document.storage.DocumentStorage;
 import org.coursework.document.repository.HibernateDocumentRepository;
-import org.coursework.document.repository.LocalDocumentStorage;
+import org.coursework.document.storage.LocalDocumentStorage;
 import org.coursework.document.service.DocumentService;
-import org.coursework.document.util.DocumentMapper;
-import org.coursework.document.util.MetadataValidator;
+import org.coursework.document.mapper.DocumentMapper;
+import org.coursework.document.validator.MetadataValidator;
 import org.coursework.exception.BadEnvVariableException;
 import org.coursework.network.action.*;
 import org.coursework.network.dispatch.ExceptionTranslator;
@@ -20,8 +20,8 @@ import org.coursework.network.server.Server;
 import org.coursework.user.repository.HibernateUserRepository;
 import org.coursework.user.repository.UserRepository;
 import org.coursework.user.service.UserService;
-import org.coursework.user.util.UserMapper;
-import org.coursework.user.util.UserValidator;
+import org.coursework.user.mapper.UserMapper;
+import org.coursework.user.validator.UserValidator;
 import org.hibernate.SessionFactory;
 
 import java.util.Map;
@@ -55,7 +55,7 @@ public class App {
         DocumentStorage documentStorage = new LocalDocumentStorage(serverConfig.getStorageDir());
         DocumentMapper documentMapper = new DocumentMapper();
         DocumentRepository documentRepository = new HibernateDocumentRepository(sessionFactory);
-        DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper);
+        DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper, serverConfig.getDocumentCharset());
         MetadataValidator metadataValidator = new MetadataValidator();
         Map <Operation, Action> actions = Map.of(
                 Operation.LOGIN, new LoginAction(userService, userMapper),

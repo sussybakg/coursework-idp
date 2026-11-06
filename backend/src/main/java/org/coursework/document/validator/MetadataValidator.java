@@ -1,4 +1,4 @@
-package org.coursework.document.util;
+package org.coursework.document.validator;
 
 import org.coursework.document.dto.DocumentMetadata;
 

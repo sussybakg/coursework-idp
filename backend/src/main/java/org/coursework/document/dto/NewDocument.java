@@ -8,6 +8,7 @@ public record NewDocument (
         DocumentFormat format,
         long sizeBytes,
         String sha256,
-        String storageKey
+        String storageKey,
+        String documentText
 ){
 }

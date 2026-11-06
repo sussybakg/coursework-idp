@@ -1,4 +1,4 @@
-package org.coursework.document.repository;
+package org.coursework.document.storage;
 
 public interface DocumentStorage {
     String save(byte[] content);

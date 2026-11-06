@@ -5,6 +5,7 @@ import lombok.Getter;
 import org.coursework.document.enums.DocumentFormat;
 import org.coursework.document.enums.DocumentStatus;
 import org.coursework.user.entity.User;
+import org.hibernate.annotations.Type;
 
 import java.time.Instant;
 
@@ -37,6 +38,8 @@ public class Document {
     private DocumentStatus status;
     @Column(nullable = false)
     private Instant uploadedAt;
+    @Column(columnDefinition = "text")
+    private String documentText;
     private String docType;
     @Column(columnDefinition = "text")
     private String summary;
@@ -51,6 +54,7 @@ public class Document {
                     String storageKey,
                     DocumentStatus status,
                     Instant uploadedAt,
+                    String documentText,
                     String docType,
                     String summary) {
         this.docType = docType;
@@ -63,5 +67,6 @@ public class Document {
         this.storageKey = storageKey;
         this.summary = summary;
         this.uploadedAt = uploadedAt;
+        this.documentText = documentText;
     }
 }

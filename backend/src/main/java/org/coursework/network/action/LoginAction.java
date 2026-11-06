@@ -12,7 +12,7 @@ import org.coursework.user.dto.Principal;
 import org.coursework.user.dto.UserCredentials;
 import org.coursework.user.enums.Permission;
 import org.coursework.user.service.UserService;
-import org.coursework.user.util.UserMapper;
+import org.coursework.user.mapper.UserMapper;
 
 import java.util.Optional;
 

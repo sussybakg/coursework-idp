@@ -121,7 +121,7 @@ public class Main {
             Response downloadResponse = sendRequest(out, in, new Request(
                     id++,
                     Operation.DOWNLOAD_DOCUMENT,
-                    storageKey
+                    docxStorageKey
             ));
 
             if (downloadResponse.isSuccess()) {

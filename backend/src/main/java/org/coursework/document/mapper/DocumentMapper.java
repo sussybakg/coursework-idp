@@ -1,4 +1,4 @@
-package org.coursework.document.util;
+package org.coursework.document.mapper;
 
 import org.coursework.document.dto.DocumentDTO;
 import org.coursework.document.dto.DocumentMetadata;

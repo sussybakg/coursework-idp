@@ -6,6 +6,7 @@ import lombok.Getter;
 import org.coursework.exception.BadEnvVariableException;
 import org.coursework.exception.ServerException;
 
+import java.nio.charset.Charset;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
@@ -23,6 +24,7 @@ public class ServerConfig {
     private final String defaultUsername;
     private final String defaultPassword;
     private final Path storageDir;
+    private final Charset documentCharset;
 
     public ServerConfig() {
         dbUrl = dotenv.get("DB_URL");
@@ -45,6 +47,7 @@ public class ServerConfig {
             defaultUsername = dotenv.get("DEFAULT_USERNAME", "admin");
             defaultPassword = dotenv.get("DEFAULT_PASSWORD", "adminpass");
             storageDir = Path.of(dotenv.get("STORAGE_DIR", "uploads")).toAbsolutePath().normalize();
+            documentCharset = Charset.forName(dotenv.get("DOCUMENT_CHARSET", "UTF-8"));
         } catch (InvalidPathException e) {
             throw new BadEnvVariableException("Не удалось прочитать переменную окружения STORAGE_DIR");
         } catch (NumberFormatException e) {

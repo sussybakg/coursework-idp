@@ -3,6 +3,7 @@ package org.coursework.document.repository;
 import org.coursework.document.dto.NewDocument;
 import org.coursework.document.entity.Document;
 import org.coursework.document.enums.DocumentStatus;
+import org.coursework.document.processing.extractors.TextExtractor;
 import org.coursework.exception.DocumentAlreadyExistsException;
 import org.coursework.exception.NullParametersException;
 import org.coursework.exception.RepositoryException;
@@ -32,7 +33,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
             sessionFactory.inTransaction(session -> {
                 User owner = session.getReference(User.class, data.ownerId());
                 Document doc = new Document(owner, data.originalFilename(), data.format(), data.sizeBytes(),
-                        data.sha256(), data.storageKey(), DocumentStatus.UPLOADED, Instant.now(), null, null);
+                        data.sha256(), data.storageKey(), DocumentStatus.UPLOADED, Instant.now(), data.documentText(), null, null);
+
                 session.persist(doc);
                 session.flush();
                 result[0] = doc;
@@ -50,14 +52,26 @@ public class HibernateDocumentRepository implements DocumentRepository {
     }
 
     @Override
-    public void deleteByStorageKey(String storageKey) {
+    public boolean deleteByStorageKey(String storageKey, long ownerId) {
         try {
-            sessionFactory.inTransaction(session -> {
-                session.createSelectionQuery("from Document where storageKey = :storageKey", Document.class)
+            return sessionFactory.fromTransaction(session ->
+                    session.createMutationQuery(
+                                    "delete from Document d where d.storageKey = :key and d.owner.id = :ownerId")
+                            .setParameter("key", storageKey)
+                            .setParameter("ownerId", ownerId)
+                            .executeUpdate()) > 0;
+        } catch (Exception e) {
+            throw new RepositoryException("Ошибка удаления документа с storageKey = " + storageKey, e);
+        }
+    }
+
+    @Override
+    public boolean deleteByStorageKey(String storageKey) {
+        try {
+            return sessionFactory.fromTransaction(session ->
+                session.createMutationQuery("delete from Document where storageKey = :storageKey")
                         .setParameter("storageKey", storageKey)
-                        .uniqueResultOptional()
-                        .ifPresent(session::remove);
-            });
+                        .executeUpdate()) > 0;
         } catch (Exception e) {
             throw new RepositoryException("Ошибка удаления документа с storageKey = " + storageKey, e);
         }

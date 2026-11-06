@@ -1,5 +1,5 @@
 
-package org.coursework.document.repository;
+package org.coursework.document.storage;
 
 import org.coursework.exception.StorageException;
 
