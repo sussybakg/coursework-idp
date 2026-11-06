@@ -61,7 +61,7 @@ public class DocumentService {
     public void delete(String storageKey, Principal principal) {
         if(principal == null) throw new UserNotFoundException("Пользователь не авторизован");
         boolean deleted = principal.role().equals(Role.ADMIN) ? repository.deleteByStorageKey(storageKey) : repository.deleteByStorageKey(storageKey, principal.id());
-        if (!deleted) throw new DocumentNotFoundException("Документ с storageKey = " + storageKey + " не найден");
+        if (!deleted) throw new DocumentNotFoundException("Документ с storageKey = " + storageKey + " не удален");
         try {
             storage.delete(storageKey);
         } catch (StorageException e) {

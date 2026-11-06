@@ -1,7 +1,5 @@
-
 package org.coursework;
 
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.coursework.network.protocol.Operation;
@@ -17,16 +15,41 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class Main {
     private static final ObjectMapper objectMapper = new ObjectMapper();
 
-    public static void main(String[] args) {
+    private static final Map<String, String> TEST_DOCUMENTS = new LinkedHashMap<>();
 
+    static {
+        TEST_DOCUMENTS.put("sample_01.docx", "CONTRACT");
+        TEST_DOCUMENTS.put("sample_02.pdf", "INVOICE");
+        TEST_DOCUMENTS.put("sample_03.docx", "ACT");
+        TEST_DOCUMENTS.put("sample_04.pdf", "WAYBILL");
+        TEST_DOCUMENTS.put("sample_05.docx", "UNKNOWN");
+        TEST_DOCUMENTS.put("sample_06.pdf", "CONTRACT");
+        TEST_DOCUMENTS.put("sample_07.docx", "INVOICE");
+        TEST_DOCUMENTS.put("sample_08.pdf", "ACT");
+        TEST_DOCUMENTS.put("sample_09.docx", "WAYBILL");
+        TEST_DOCUMENTS.put("sample_10.pdf", "UNKNOWN");
+    }
+
+    public static void main(String[] args) {
         Dotenv dotenv = Dotenv.load();
+
         String address = dotenv.get("SERVER_ADDRESS");
         int port = Integer.parseInt(dotenv.get("SERVER_PORT"));
+
+        Path documentsDirectory = Path.of(
+                System.getProperty("user.dir"),
+                "..",
+                "clientdemo",
+                "idp_classification_test"
+        ).normalize();
+
+        Map<String, String> results = new LinkedHashMap<>();
 
         try (
                 Socket socket = new Socket(address, port);
@@ -36,124 +59,109 @@ public class Main {
             int id = 1;
 
             // LOGIN
-            sendRequest(out, in, new Request(
+            Response loginResponse = sendRequest(out, in, new Request(
                     id++,
                     Operation.LOGIN,
                     "{\"username\":\"admin\", \"password\":\"adminpass\"}"
             ));
 
-            // REGISTER
-            sendRequest(out, in, new Request(
-                    id++,
-                    Operation.REGISTER,
-                    "{\"username\":\"newuser\", \"password\":\"newuserpass\"}"
-            ));
-
-            // LOGOUT
-            sendRequest(out, in, new Request(
-                    id++,
-                    Operation.LOGOUT,
-                    ""
-            ));
-
-            // LOGIN
-            sendRequest(out, in, new Request(
-                    id++,
-                    Operation.LOGIN,
-                    "{\"username\":\"admin\", \"password\":\"adminpass\"}"
-            ));
-
-            // DELETE_USER
-            sendRequest(out, in, new Request(
-                    id++,
-                    Operation.DELETE_USER,
-                    "{\"username\":\"newuser\"}"
-            ));
-
-            // UPLOAD DOCUMENTS
-            String storageKey = uploadDocument(
-                    out, in, id++, "document.pdf"
-            );
-
-            String docxStorageKey = uploadDocument(
-                    out, in, id++, "document.docx"
-            );
-
-            String txtStorageKey = uploadDocument(
-                    out, in, id++, "document.txt"
-            );
-
-            // GET_DOCUMENT_LIST
-            Response listResponse = sendRequest(out, in, new Request(
-                    id++,
-                    Operation.GET_DOCUMENT_LIST,
-                    ""
-            ));
-
-            if (listResponse.isSuccess()) {
-                List<DocumentDTO> documents = objectMapper.readValue(
-                        (String) listResponse.getData(),
-                        new TypeReference<List<DocumentDTO>>() {}
-                );
-
-                System.out.println("Documents count: " + documents.size());
-                documents.forEach(System.out::println);
+            if (!loginResponse.isSuccess()) {
+                throw new IllegalStateException("Не удалось авторизоваться");
             }
 
-            // GET_DOCUMENT_LIST
-            Response duplicateResponse = sendRequest(out, in, new Request(
-                    id++,
-                    Operation.FIND_DUPLICATES,
-                    ""
-            ));
+            // UPLOAD, CLASSIFY AND EXTRACT VALUES
+            for (Map.Entry<String, String> entry : TEST_DOCUMENTS.entrySet()) {
+                String filename = entry.getKey();
+                String expectedClass = entry.getValue();
 
-            if (duplicateResponse.isSuccess()) {
-                List<DocumentDTO> duplicates = objectMapper.readValue(
-                        (String) duplicateResponse.getData(),
-                        new TypeReference<List<DocumentDTO>>() {}
+                System.out.println("\n================================");
+                System.out.println("Документ: " + filename);
+                System.out.println("Эталонный класс: " + expectedClass);
+                System.out.println("================================");
+
+                String storageKey = uploadDocument(
+                        out, in, id++, documentsDirectory, filename
                 );
 
-                System.out.println("Duplicates count: " + duplicates.size());
-                duplicates.forEach(System.out::println);
-            }
-
-            // DOWNLOAD_DOCUMENT
-            Response downloadResponse = sendRequest(out, in, new Request(
-                    id++,
-                    Operation.DOWNLOAD_DOCUMENT,
-                    docxStorageKey
-            ));
-
-            if (downloadResponse.isSuccess()) {
-                DocumentDTO document = objectMapper.readValue(
-                        (String) downloadResponse.getData(),
-                        DocumentDTO.class
+                Response classificationResponse = sendRequest(
+                        out,
+                        in,
+                        new Request(
+                                id++,
+                                Operation.CLASSIFY,
+                                storageKey
+                        )
                 );
 
-                byte[] payload = downloadResponse.getPayload();
+                if (classificationResponse.isSuccess()) {
+                    String actualClass = String.valueOf(
+                            classificationResponse.getData()
+                    );
 
-                System.out.println("Downloaded document: " + document);
-                System.out.println("Downloaded bytes: " + payload.length);
+                    results.put(filename, actualClass);
+
+                    System.out.println("Эталон: " + expectedClass);
+                    System.out.println("Результат: " + actualClass);
+                    System.out.println(
+                            "Совпадение: " + expectedClass.equalsIgnoreCase(actualClass)
+                    );
+                } else {
+                    results.put(filename, "CLASSIFICATION_ERROR");
+                    System.out.println("Ошибка классификации: "
+                            + classificationResponse.getMessage());
+                }
+
+                // EXTRACT_VALUES
+                Response extractResponse = sendRequest(
+                        out,
+                        in,
+                        new Request(
+                                id++,
+                                Operation.EXTRACT_VALUES,
+                                storageKey
+                        )
+                );
+
+                if (extractResponse.isSuccess()) {
+                    System.out.println("Извлеченные поля:");
+                    System.out.println(String.valueOf(extractResponse.getData()));
+                } else {
+                    System.out.println("Ошибка извлечения полей: "
+                            + extractResponse.getMessage());
+                }
             }
 
-            // DELETE_DOCUMENT
-            sendRequest(out, in, new Request(
-                    id++,
-                    Operation.DELETE_DOCUMENT,
-                    storageKey
-            ));
+            // SUMMARY
+            System.out.println("\n\n========== SUMMARY ==========");
 
-            sendRequest(out, in, new Request(
-                    id++,
-                    Operation.DELETE_DOCUMENT,
-                    docxStorageKey
-            ));
+            int correct = 0;
 
-            sendRequest(out, in, new Request(
-                    id++,
-                    Operation.DELETE_DOCUMENT,
-                    txtStorageKey
-            ));
+            for (Map.Entry<String, String> entry : TEST_DOCUMENTS.entrySet()) {
+                String filename = entry.getKey();
+                String expected = entry.getValue();
+                String actual = results.getOrDefault(filename, "NOT_PROCESSED");
+
+                boolean matches = expected.equalsIgnoreCase(actual);
+
+                if (matches) {
+                    correct++;
+                }
+
+                System.out.printf(
+                        "%-20s | Expected: %-10s | Actual: %-20s | %s%n",
+                        filename,
+                        expected,
+                        actual,
+                        matches ? "OK" : "FAIL"
+                );
+            }
+
+            System.out.println("------------------------------");
+            System.out.println("Correct: " + correct + "/" + TEST_DOCUMENTS.size());
+            System.out.printf(
+                    "Accuracy: %.2f%%%n",
+                    correct * 100.0 / TEST_DOCUMENTS.size()
+            );
 
             // DISCONNECT
             sendRequest(out, in, new Request(
@@ -171,21 +179,18 @@ public class Main {
             ObjectOutputStream out,
             ObjectInputStream in,
             int id,
+            Path directory,
             String filename
     ) throws IOException, ClassNotFoundException {
 
-        Path path = Path.of(
-                System.getProperty("user.dir"),
-                "..",
-                "clientdemo",
-                filename
-        ).normalize();
+        Path path = directory.resolve(filename);
 
         System.out.println("File: " + path.toAbsolutePath());
 
         byte[] file = Files.readAllBytes(path);
 
         String sha256;
+
         try {
             sha256 = HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-256").digest(file)
@@ -207,7 +212,7 @@ public class Main {
             );
         }
 
-        String storageKey = response.getData();
+        String storageKey = String.valueOf(response.getData());
 
         System.out.println("Storage key: " + storageKey);
 
@@ -224,12 +229,13 @@ public class Main {
         out.flush();
 
         Response response = (Response) in.readObject();
+
         print(response);
 
         return response;
     }
 
-    static void print(Response response) {
+    private static void print(Response response) {
         System.out.println("----------------------------");
         System.out.println("Request ID: " + response.getId());
         System.out.println("Success: " + response.isSuccess());

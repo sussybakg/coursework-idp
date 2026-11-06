@@ -42,6 +42,7 @@ public class SocketConnection implements Connection {
             Request request = new Request(++lastRequestId, operation, data, payload);
             out.writeObject(request);
             out.flush();
+            out.reset();                              // иначе поток держит в памяти все отправленные файлы
 
             Response response = (Response) in.readObject();
             if (response.getId() == SERVER_ERROR_ID) {

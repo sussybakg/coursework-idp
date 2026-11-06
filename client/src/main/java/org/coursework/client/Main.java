@@ -3,6 +3,8 @@ package org.coursework.client;
 import javafx.application.Application;
 import javafx.stage.Stage;
 import org.coursework.client.config.ClientConfig;
+import org.coursework.client.document.DocumentApi;
+import org.coursework.client.document.RemoteDocumentApi;
 import org.coursework.client.network.Connection;
 import org.coursework.client.network.SocketConnection;
 import org.coursework.client.ui.BackgroundExecutor;
@@ -21,9 +23,10 @@ public class Main extends Application {
         ClientConfig config = ClientConfig.load();
         connection = new SocketConnection(config.host(), config.port(), config.connectTimeoutMs(), config.readTimeoutMs());
         userApi = new RemoteUserApi(connection);
+        DocumentApi documentApi = new RemoteDocumentApi(connection, config.maxFileBytes());
         executor = new BackgroundExecutor();
 
-        StageNavigator navigator = new StageNavigator(stage, userApi, executor);
+        StageNavigator navigator = new StageNavigator(stage, userApi, documentApi, executor);
         stage.setTitle("Система обработки документов");
         navigator.showLogin(null);
         stage.show();

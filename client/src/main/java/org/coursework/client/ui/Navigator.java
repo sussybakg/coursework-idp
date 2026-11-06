@@ -5,5 +5,5 @@ public interface Navigator {
     /** @param message необязательное сообщение над формой, например «Вы вышли из аккаунта» */
     void showLogin(String message);
 
-    void showUsers(String username);
+    void showMain(String username);
 }

@@ -11,32 +11,30 @@ import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 
-/** Экран после входа: регистрация и удаление пользователей, выход. Только отображение. */
+/** Вкладка «Пользователи»: регистрация и удаление. Только отображение. */
 public class UserManagementView {
     private final TextField newUsernameField = new TextField();
     private final PasswordField newPasswordField = new PasswordField();
     private final Button registerButton = new Button("Зарегистрировать");
     private final TextField deleteUsernameField = new TextField();
     private final Button deleteButton = new Button("Удалить");
-    private final Button logoutButton = new Button("Выйти из аккаунта");
     private final Label statusLabel = new Label();
     private final VBox root = new VBox(10);
 
-    public UserManagementView(String currentUsername) {
+    public UserManagementView() {
         newUsernameField.setPromptText("Логин нового пользователя");
         newPasswordField.setPromptText("Пароль");
         deleteUsernameField.setPromptText("Логин удаляемого пользователя");
         statusLabel.setWrapText(true);
 
         root.setPadding(new Insets(24));
+        root.setMaxWidth(420);
         root.getChildren().addAll(
-                new Label("Вы вошли как: " + currentUsername),
-                new Separator(),
                 new Label("Регистрация пользователя"), newUsernameField, newPasswordField, registerButton,
                 new Separator(),
                 new Label("Удаление пользователя"), deleteUsernameField, deleteButton,
                 new Separator(),
-                logoutButton, statusLabel);
+                statusLabel);
     }
 
     public Parent root() { return root; }
@@ -51,12 +49,9 @@ public class UserManagementView {
 
     public void onDelete(Runnable handler) { deleteButton.setOnAction(e -> handler.run()); }
 
-    public void onLogout(Runnable handler) { logoutButton.setOnAction(e -> handler.run()); }
-
     public void setBusy(boolean busy) {
         registerButton.setDisable(busy);
         deleteButton.setDisable(busy);
-        logoutButton.setDisable(busy);
     }
 
     public void clearRegisterForm() {

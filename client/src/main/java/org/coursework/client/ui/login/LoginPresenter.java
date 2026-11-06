@@ -37,7 +37,7 @@ public class LoginPresenter {
     private void onResult(String username, OperationResult result) {
         view.setBusy(false);
         if (result.success()) {
-            navigator.showUsers(username);
+            navigator.showMain(username);
         } else {
             view.showError(result.message());
             view.clearPassword();
