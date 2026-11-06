@@ -3,6 +3,7 @@ package org.coursework.app;
 import lombok.extern.log4j.Log4j2;
 import org.coursework.config.HibernateConfiguration;
 import org.coursework.config.ServerConfig;
+import org.coursework.document.processing.analysis.*;
 import org.coursework.document.repository.DocumentRepository;
 import org.coursework.document.storage.DocumentStorage;
 import org.coursework.document.repository.HibernateDocumentRepository;
@@ -55,19 +56,23 @@ public class App {
         DocumentStorage documentStorage = new LocalDocumentStorage(serverConfig.getStorageDir());
         DocumentMapper documentMapper = new DocumentMapper();
         DocumentRepository documentRepository = new HibernateDocumentRepository(sessionFactory);
-        DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper, serverConfig.getDocumentCharset());
+        FieldExtractor fieldExtractor = new RegexFieldExtractor(StandardRules.all());
+        Classifier classifier = new KeywordClassifier();
+        DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper, fieldExtractor, classifier, serverConfig.getDocumentCharset());
         MetadataValidator metadataValidator = new MetadataValidator();
-        Map <Operation, Action> actions = Map.of(
-                Operation.LOGIN, new LoginAction(userService, userMapper),
-                Operation.REGISTER, new RegisterAction(userService, userMapper, userValidator),
-                Operation.DISCONNECT, new DisconnectAction(userService, userMapper),
-                Operation.LOGOUT, new LogoutAction(userService, userMapper),
-                Operation.DELETE_USER, new DeleteUserAction(userService, userMapper),
-                Operation.UPLOAD_DOCUMENT, new UploadFileAction(documentService, documentMapper, metadataValidator),
-                Operation.DELETE_DOCUMENT, new DeleteDocumentAction(documentService, documentMapper, metadataValidator),
-                Operation.DOWNLOAD_DOCUMENT, new FindDocumentByStorageKeyAction(documentService, documentMapper, metadataValidator),
-                Operation.GET_DOCUMENT_LIST, new FindAllDocumentsAction(documentService, documentMapper, metadataValidator),
-                Operation.FIND_DUPLICATES, new FindDuplicatesAction(documentService, documentMapper, metadataValidator)
+        Map<Operation, Action> actions = Map.ofEntries(
+                Map.entry(Operation.LOGIN, new LoginAction(userService, userMapper)),
+                Map.entry(Operation.REGISTER, new RegisterAction(userService, userMapper, userValidator)),
+                Map.entry(Operation.DISCONNECT, new DisconnectAction(userService, userMapper)),
+                Map.entry(Operation.LOGOUT, new LogoutAction(userService, userMapper)),
+                Map.entry(Operation.DELETE_USER, new DeleteUserAction(userService, userMapper)),
+                Map.entry(Operation.UPLOAD_DOCUMENT, new UploadFileAction(documentService, documentMapper, metadataValidator)),
+                Map.entry(Operation.DELETE_DOCUMENT, new DeleteDocumentAction(documentService, documentMapper, metadataValidator)),
+                Map.entry(Operation.DOWNLOAD_DOCUMENT, new FindDocumentByStorageKeyAction(documentService, documentMapper, metadataValidator)),
+                Map.entry(Operation.GET_DOCUMENT_LIST, new FindAllDocumentsAction(documentService, documentMapper, metadataValidator)),
+                Map.entry(Operation.FIND_DUPLICATES, new FindDuplicatesAction(documentService, documentMapper, metadataValidator)),
+                Map.entry(Operation.EXTRACT_VALUES, new ExtractFieldsAction(documentService, documentMapper, metadataValidator)),
+                Map.entry(Operation.CLASSIFY, new ClassifyDocumentAction(documentService, documentMapper, metadataValidator))
         );
         ExceptionTranslator translator = new ExceptionTranslator();
         RolePermissionRegistry rolePermissionRegistry = new RolePermissionRegistry();

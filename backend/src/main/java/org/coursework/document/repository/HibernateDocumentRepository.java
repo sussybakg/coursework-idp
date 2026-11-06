@@ -3,7 +3,7 @@ package org.coursework.document.repository;
 import org.coursework.document.dto.NewDocument;
 import org.coursework.document.entity.Document;
 import org.coursework.document.enums.DocumentStatus;
-import org.coursework.document.processing.extractors.TextExtractor;
+import org.coursework.document.enums.DocumentType;
 import org.coursework.exception.DocumentAlreadyExistsException;
 import org.coursework.exception.NullParametersException;
 import org.coursework.exception.RepositoryException;
@@ -33,7 +33,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
             sessionFactory.inTransaction(session -> {
                 User owner = session.getReference(User.class, data.ownerId());
                 Document doc = new Document(owner, data.originalFilename(), data.format(), data.sizeBytes(),
-                        data.sha256(), data.storageKey(), DocumentStatus.UPLOADED, Instant.now(), data.documentText(), null, null);
+                        data.sha256(), data.storageKey(), DocumentStatus.UPLOADED, Instant.now(), data.documentText(), DocumentType.UNKNOWN, null);
 
                 session.persist(doc);
                 session.flush();
@@ -49,6 +49,15 @@ public class HibernateDocumentRepository implements DocumentRepository {
         } catch (Exception e) {
             throw new RepositoryException("Ошибка сохранения документа", e);
         }
+    }
+
+    @Override
+    public boolean updateDocumentText(long documentId, String documentText) {
+        return sessionFactory.fromTransaction(session ->
+            session.createMutationQuery("update Document d set d.documentText = :documentText where id = :id")
+                    .setParameter("documentText", documentText)
+                    .setParameter("id", documentId)
+                    .executeUpdate()) > 0;
     }
 
     @Override

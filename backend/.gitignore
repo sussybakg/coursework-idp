@@ -4,6 +4,7 @@ target/
 !**/src/test/**/target/
 .kotlin
 .env
+uploads/
 
 ### IntelliJ IDEA ###
 .idea/modules.xml

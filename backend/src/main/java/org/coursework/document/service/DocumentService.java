@@ -7,6 +7,7 @@ import org.coursework.document.dto.DocumentDTO;
 import org.coursework.document.dto.NewDocument;
 import org.coursework.document.entity.Document;
 import org.coursework.document.enums.DocumentFormat;
+import org.coursework.document.processing.analysis.*;
 import org.coursework.document.processing.extractors.DocxExtractor;
 import org.coursework.document.processing.extractors.PdfExtractor;
 import org.coursework.document.processing.extractors.TextExtractor;
@@ -28,18 +29,22 @@ public class DocumentService {
     private final DocumentRepository repository;
     private final DocumentStorage storage;
     private final DocumentMapper mapper;
+    private final FieldExtractor fieldExtractor;
+    private final Classifier classifier;
     private final Charset documentCharset;
 
-    public DocumentService(DocumentRepository repository, DocumentStorage storage, DocumentMapper mapper, Charset documentCharset) {
+    public DocumentService(DocumentRepository repository, DocumentStorage storage, DocumentMapper mapper, FieldExtractor fieldExtractor, Classifier classifier, Charset documentCharset) {
         this.repository = repository;
         this.storage = storage;
         this.mapper = mapper;
+        this.fieldExtractor = fieldExtractor;
+        this.classifier = classifier;
         this.documentCharset = documentCharset;
     }
 
     public DocumentDTO upload(long ownerId, String originalFilename, String sha256, DocumentFormat format, byte[] content) {
         String storageKey = storage.save(content);
-        TextExtractor extractor = getExtractor(format);
+        TextExtractor extractor = getTextExtractor(format);
         String documentText = extractor.extract(content);
 
         NewDocument data = new NewDocument(ownerId,
@@ -81,7 +86,32 @@ public class DocumentService {
         return repository.findDuplicates().stream().map(mapper::toDto).toList();
     }
 
-    public TextExtractor getExtractor(DocumentFormat format) {
+    public List<ExtractedField> extractFields(String storageKey) {
+        Document document = repository.findByStorageKey(storageKey).orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
+        String documentText;
+        if (document.getDocumentText() == null || document.getDocumentText().isEmpty()) {
+            documentText = getTextExtractor(document.getFormat()).extract(storage.read(document.getStorageKey()));
+            repository.updateDocumentText(document.getId(), documentText);
+        } else {
+            documentText = document.getDocumentText();
+        }
+        return fieldExtractor.extract(documentText);
+    }
+
+    public Classification classifyDocument(String storageKey) {
+        Document document = repository.findByStorageKey(storageKey).orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
+        String documentText;
+        if (document.getDocumentText() == null || document.getDocumentText().isEmpty()) {
+            documentText = getTextExtractor(document.getFormat()).extract(storage.read(document.getStorageKey()));
+            repository.updateDocumentText(document.getId(), documentText);
+        } else {
+            documentText = document.getDocumentText();
+        }
+        List<ExtractedField> extractedFields = fieldExtractor.extract(documentText);
+        return classifier.classify(documentText, extractedFields);
+    }
+
+    public TextExtractor getTextExtractor(DocumentFormat format) {
         if(format == null) {
             throw new RepositoryException("Ошибка получения экстрактора текста");
         }
@@ -93,4 +123,5 @@ public class DocumentService {
             default -> throw new RepositoryException("Реализация экстрактора для данного типа файлов не найдена");
         };
     }
+
 }

@@ -12,7 +12,6 @@ import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
 import org.coursework.user.enums.Permission;
 
-
 @Log4j2
 public class FindDocumentByStorageKeyAction extends DocumentAction {
     public FindDocumentByStorageKeyAction(DocumentService service, DocumentMapper mapper, MetadataValidator validator) {
@@ -23,11 +22,12 @@ public class FindDocumentByStorageKeyAction extends DocumentAction {
     public DispatchResult execute(Request request, RequestContext context) {
         String storageKey = mapper.readStorageKey(request);
         DocumentContent documentContent = service.findByStorageKeyWithContent(storageKey);
+        String data = mapper.dtoToJson(mapper.toDto(documentContent.document()));
         log.info("Найден документ с storageKey = {}", documentContent.document().getStorageKey());
         return new DispatchResult(new Response(request.getId(),
                 true,
                 "Найден документ с storageKey = " + storageKey,
-                mapper.dtoToJson(mapper.toDto(documentContent.document())),
+                data,
                 documentContent.content()),
                 new SessionChange.None());
     }

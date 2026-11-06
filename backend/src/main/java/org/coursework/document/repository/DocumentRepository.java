@@ -8,6 +8,7 @@ import java.util.Optional;
 
 public interface DocumentRepository {
     Document upload(NewDocument document);
+    boolean updateDocumentText(long documentId, String documentText);
     boolean deleteByStorageKey(String storageKey, long ownerId);
     boolean deleteByStorageKey(String storageKey);
     List<Document> findAll();

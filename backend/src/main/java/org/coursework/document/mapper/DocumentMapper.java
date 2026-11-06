@@ -4,6 +4,8 @@ import org.coursework.document.dto.DocumentDTO;
 import org.coursework.document.dto.DocumentMetadata;
 import org.coursework.document.entity.Document;
 import org.coursework.document.enums.DocumentFormat;
+import org.coursework.document.processing.analysis.Classification;
+import org.coursework.document.processing.analysis.ExtractedField;
 import org.coursework.exception.BadRequestException;
 import org.coursework.exception.FormatNotSetException;
 import org.coursework.network.protocol.Request;
@@ -65,6 +67,22 @@ public class DocumentMapper {
     public String documentsToJson(List<DocumentDTO> documents) {
         try {
             return mapper.writeValueAsString(documents);
+        } catch (JacksonException | NullPointerException e){
+            throw new BadRequestException("Не удалось преобразовать список документов", e);
+        }
+    }
+
+    public String fieldsToJson(List<ExtractedField> fields) {
+        try {
+            return mapper.writeValueAsString(fields);
+        } catch (JacksonException | NullPointerException e){
+            throw new BadRequestException("Не удалось преобразовать список документов", e);
+        }
+    }
+
+    public String classificationToJson(Classification classifications) {
+        try {
+            return mapper.writeValueAsString(classifications);
         } catch (JacksonException | NullPointerException e){
             throw new BadRequestException("Не удалось преобразовать список документов", e);
         }

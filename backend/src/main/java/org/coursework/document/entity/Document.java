@@ -4,9 +4,11 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import org.coursework.document.enums.DocumentFormat;
 import org.coursework.document.enums.DocumentStatus;
+import org.coursework.document.enums.DocumentType;
 import org.coursework.user.entity.User;
 import org.hibernate.annotations.Type;
 
+import javax.print.Doc;
 import java.time.Instant;
 
 import static jakarta.persistence.EnumType.STRING;
@@ -40,7 +42,7 @@ public class Document {
     private Instant uploadedAt;
     @Column(columnDefinition = "text")
     private String documentText;
-    private String docType;
+    private DocumentType docType;
     @Column(columnDefinition = "text")
     private String summary;
 
@@ -55,7 +57,7 @@ public class Document {
                     DocumentStatus status,
                     Instant uploadedAt,
                     String documentText,
-                    String docType,
+                    DocumentType docType,
                     String summary) {
         this.docType = docType;
         this.format = format;
