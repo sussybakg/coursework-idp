@@ -24,16 +24,19 @@ public class Main {
     private static final Map<String, String> TEST_DOCUMENTS = new LinkedHashMap<>();
 
     static {
-        TEST_DOCUMENTS.put("sample_01.docx", "CONTRACT");
-        TEST_DOCUMENTS.put("sample_02.pdf", "INVOICE");
-        TEST_DOCUMENTS.put("sample_03.docx", "ACT");
-        TEST_DOCUMENTS.put("sample_04.pdf", "WAYBILL");
-        TEST_DOCUMENTS.put("sample_05.docx", "UNKNOWN");
-        TEST_DOCUMENTS.put("sample_06.pdf", "CONTRACT");
-        TEST_DOCUMENTS.put("sample_07.docx", "INVOICE");
-        TEST_DOCUMENTS.put("sample_08.pdf", "ACT");
-        TEST_DOCUMENTS.put("sample_09.docx", "WAYBILL");
-        TEST_DOCUMENTS.put("sample_10.pdf", "UNKNOWN");
+//        TEST_DOCUMENTS.put("sample_01.docx", "CONTRACT");
+//        TEST_DOCUMENTS.put("sample_02.pdf", "INVOICE");
+//        TEST_DOCUMENTS.put("sample_03.docx", "ACT");
+//        TEST_DOCUMENTS.put("sample_04.pdf", "WAYBILL");
+//        TEST_DOCUMENTS.put("sample_05.docx", "UNKNOWN");
+//        TEST_DOCUMENTS.put("sample_06.pdf", "CONTRACT");
+//        TEST_DOCUMENTS.put("sample_07.docx", "INVOICE");
+//        TEST_DOCUMENTS.put("sample_08.pdf", "ACT");
+//        TEST_DOCUMENTS.put("sample_09.docx", "WAYBILL");
+//        TEST_DOCUMENTS.put("sample_10.pdf", "UNKNOWN");
+
+        TEST_DOCUMENTS.put("sample_02_ocr.pdf", "UNKNOWN");
+        TEST_DOCUMENTS.put("ocrTest.pdf", "UNKNOWN");
     }
 
     public static void main(String[] args) {
@@ -74,22 +77,33 @@ public class Main {
                 String filename = entry.getKey();
                 String expectedClass = entry.getValue();
 
+                boolean ocrRequired = filename.contains(".pdf");
+
                 System.out.println("\n================================");
                 System.out.println("Документ: " + filename);
                 System.out.println("Эталонный класс: " + expectedClass);
+                System.out.println("OCR required: " + ocrRequired);
                 System.out.println("================================");
 
                 String storageKey = uploadDocument(
-                        out, in, id++, documentsDirectory, filename
+                        out, in, id++, documentsDirectory, filename, ocrRequired
                 );
 
+                String documentData = objectMapper.writeValueAsString(
+                        Map.of(
+                                "storageKey", storageKey,
+                                "ocrRequired", ocrRequired
+                        )
+                );
+                System.out.println(documentData);
+                // CLASSIFY
                 Response classificationResponse = sendRequest(
                         out,
                         in,
                         new Request(
                                 id++,
                                 Operation.CLASSIFY,
-                                storageKey
+                                documentData
                         )
                 );
 
@@ -118,7 +132,7 @@ public class Main {
                         new Request(
                                 id++,
                                 Operation.EXTRACT_VALUES,
-                                storageKey
+                                documentData
                         )
                 );
 
@@ -180,7 +194,8 @@ public class Main {
             ObjectInputStream in,
             int id,
             Path directory,
-            String filename
+            String filename,
+            boolean ocrRequired
     ) throws IOException, ClassNotFoundException {
 
         Path path = directory.resolve(filename);
@@ -199,10 +214,18 @@ public class Main {
             throw new IllegalStateException(e);
         }
 
+        String uploadData = objectMapper.writeValueAsString(
+                Map.of(
+                        "filename", filename,
+                        "sha256", sha256,
+                        "ocrRequired", ocrRequired
+                )
+        );
+
         Response response = sendRequest(out, in, new Request(
                 id,
                 Operation.UPLOAD_DOCUMENT,
-                "{\"filename\":\"" + filename + "\", \"sha256\":\"" + sha256 + "\"}",
+                uploadData,
                 file
         ));
 

@@ -4,6 +4,7 @@ import lombok.extern.log4j.Log4j2;
 import org.coursework.config.HibernateConfiguration;
 import org.coursework.config.ServerConfig;
 import org.coursework.document.processing.analysis.*;
+import org.coursework.document.processing.ocr.PaddleOcr;
 import org.coursework.document.repository.DocumentRepository;
 import org.coursework.document.storage.DocumentStorage;
 import org.coursework.document.repository.HibernateDocumentRepository;
@@ -12,6 +13,7 @@ import org.coursework.document.service.DocumentService;
 import org.coursework.document.mapper.DocumentMapper;
 import org.coursework.document.validator.MetadataValidator;
 import org.coursework.exception.BadEnvVariableException;
+import org.coursework.exception.ServerException;
 import org.coursework.network.action.*;
 import org.coursework.network.dispatch.ExceptionTranslator;
 import org.coursework.network.dispatch.RequestDispatcher;
@@ -58,7 +60,14 @@ public class App {
         DocumentRepository documentRepository = new HibernateDocumentRepository(sessionFactory);
         FieldExtractor fieldExtractor = new RegexFieldExtractor(StandardRules.all());
         Classifier classifier = new KeywordClassifier();
-        DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper, fieldExtractor, classifier, serverConfig.getDocumentCharset());
+        PaddleOcr paddleOcr = createOcr(serverConfig);
+        DocumentService documentService = new DocumentService(documentRepository,
+                documentStorage,
+                documentMapper,
+                fieldExtractor,
+                classifier,
+                serverConfig.getDocumentCharset(),
+                paddleOcr);
         MetadataValidator metadataValidator = new MetadataValidator();
         Map<Operation, Action> actions = Map.ofEntries(
                 Map.entry(Operation.LOGIN, new LoginAction(userService, userMapper)),
@@ -81,5 +90,13 @@ public class App {
         int maxUsers = serverConfig.getMaxUsers();
         int soTimeout = serverConfig.getSoTimeout();
         return new Server(port, maxUsers, soTimeout, requestDispatcher);
+    }
+
+    private static PaddleOcr createOcr(ServerConfig serverConfig) {
+        try{
+            return new PaddleOcr(serverConfig.getDetPath(), serverConfig.getRecPath(), serverConfig.getDictPath());
+        } catch (Exception e){
+            throw new ServerException("Не удалось создать экземпляр PaddleOcr");
+        }
     }
 }

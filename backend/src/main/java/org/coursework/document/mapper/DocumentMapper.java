@@ -41,9 +41,22 @@ public class DocumentMapper {
                 throw new BadRequestException("Не указан ключ хранилища");
             }
 
-            return data;
-        } catch (NullPointerException e){
+            return mapper.readTree(data).get("storageKey").asString();
+        } catch (Exception e){
             throw new BadRequestException("Не удалось прочитать ключ хранилища", e);
+        }
+    }
+
+    public boolean readOcrRequired(Request request) {
+        try{
+            String data = request.getData();
+            if (data == null || data.isBlank()) {
+                throw new BadRequestException("Не указан ключ хранилища");
+            }
+
+            return mapper.readTree(data).get("ocrRequired").asBoolean();
+        } catch (Exception e){
+            throw new BadRequestException("Не удалось прочитать флаг необходимости OCR", e);
         }
     }
 

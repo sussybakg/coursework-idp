@@ -54,8 +54,9 @@ public class HibernateDocumentRepository implements DocumentRepository {
     @Override
     public boolean updateDocumentText(long documentId, String documentText) {
         return sessionFactory.fromTransaction(session ->
-            session.createMutationQuery("update Document d set d.documentText = :documentText where id = :id")
+            session.createMutationQuery("update Document d set d.documentText = :documentText, status = :newStatus where id = :id")
                     .setParameter("documentText", documentText)
+                    .setParameter("newStatus", DocumentStatus.PROCESSED)
                     .setParameter("id", documentId)
                     .executeUpdate()) > 0;
     }

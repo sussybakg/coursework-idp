@@ -25,6 +25,9 @@ public class ServerConfig {
     private final String defaultPassword;
     private final Path storageDir;
     private final Charset documentCharset;
+    private final Path detPath;
+    private final Path recPath;
+    private final Path dictPath;
 
     public ServerConfig() {
         dbUrl = dotenv.get("DB_URL");
@@ -48,8 +51,10 @@ public class ServerConfig {
             defaultPassword = dotenv.get("DEFAULT_PASSWORD", "adminpass");
             storageDir = Path.of(dotenv.get("STORAGE_DIR", "uploads")).toAbsolutePath().normalize();
             documentCharset = Charset.forName(dotenv.get("DOCUMENT_CHARSET", "UTF-8"));
-        } catch (InvalidPathException e) {
-            throw new BadEnvVariableException("Не удалось прочитать переменную окружения STORAGE_DIR");
+
+            detPath = Path.of(dotenv.get("DET_PATH", "ocr_models/det.onnx")).toAbsolutePath().normalize();
+            recPath = Path.of(dotenv.get("REC_PATH", "ocr_models/rec.onnx")).toAbsolutePath().normalize();
+            dictPath = Path.of(dotenv.get("DICT_PATH", "ocr_models/dict.txt")).toAbsolutePath().normalize();
         } catch (NumberFormatException e) {
             throw new BadEnvVariableException("Не удалось прочитать числовые переменные окружения (неверный формат)");
         } catch (Exception e) {

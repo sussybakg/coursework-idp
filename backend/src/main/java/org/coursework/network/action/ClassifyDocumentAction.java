@@ -21,7 +21,8 @@ public class ClassifyDocumentAction extends DocumentAction {
     @Override
     public DispatchResult execute(Request request, RequestContext context) {
         String storageKey = mapper.readStorageKey(request);
-        Classification classification = service.classifyDocument(storageKey);
+        boolean ocrRequired = mapper.readOcrRequired(request);
+        Classification classification = service.classifyDocument(storageKey, ocrRequired);
         log.info("Успешная классификация полей документа storageKey = {}", storageKey);
         return new DispatchResult(new Response(request.getId(),
                 true,

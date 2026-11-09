@@ -23,7 +23,8 @@ public class ExtractFieldsAction extends DocumentAction {
     @Override
     public DispatchResult execute(Request request, RequestContext context) {
         String storageKey = mapper.readStorageKey(request);
-        List<ExtractedField> extractedFields = service.extractFields(storageKey);
+        boolean ocrRequired = mapper.readOcrRequired(request);
+        List<ExtractedField> extractedFields = service.extractFields(storageKey, ocrRequired);
         log.info("Успешное извлечение полей документа storageKey = {}", storageKey);
         return new DispatchResult(new Response(request.getId(),
                 true,
