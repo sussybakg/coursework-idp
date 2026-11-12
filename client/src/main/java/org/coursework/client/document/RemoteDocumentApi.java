@@ -51,8 +51,11 @@ public class RemoteDocumentApi implements DocumentApi {
 
     @Override
     public DownloadResult download(String storageKey) {
-        Response response = connection.send(Operation.DOWNLOAD_DOCUMENT, storageKey);
+        String data = JsonObject.of(Map.of("storageKey", storageKey));
+        Response response = connection.send(Operation.DOWNLOAD_DOCUMENT, data);
+
         if (!response.isSuccess()) return DownloadResult.failure(response.getMessage());
+
         byte[] content = response.getPayload();
         if (content == null) return DownloadResult.failure("Сервер не передал содержимое файла");
 
@@ -60,27 +63,37 @@ public class RemoteDocumentApi implements DocumentApi {
         if (!expected.isEmpty() && !expected.equalsIgnoreCase(Sha256.hex(content))) {
             return DownloadResult.failure("Контрольная сумма не совпала: файл повреждён при передаче");
         }
+
         return new DownloadResult(true, response.getMessage(), response.getData(), content);
     }
 
     @Override
     public OperationResult delete(String storageKey) {
-        return OperationResult.from(connection.send(Operation.DELETE_DOCUMENT, storageKey));
+        String data = JsonObject.of(Map.of("storageKey", storageKey));
+        return OperationResult.from(connection.send(Operation.DELETE_DOCUMENT, data));
     }
 
-    /** Скачивание, удаление, классификация, извлечение полей и поиск дубликатов принимают storageKey прямо в поле data, без JSON. */
     @Override
     public OperationResult classify(String storageKey) {
-        return OperationResult.from(connection.send(Operation.CLASSIFY, storageKey));
+        String data = JsonObject.of(Map.of(
+                "storageKey", storageKey,
+                "ocrRequired", "true"
+        ));
+        return OperationResult.from(connection.send(Operation.CLASSIFY, data));
     }
 
     @Override
     public OperationResult extractValues(String storageKey) {
-        return OperationResult.from(connection.send(Operation.EXTRACT_VALUES, storageKey));
+        String data = JsonObject.of(Map.of(
+                "storageKey", storageKey,
+                "ocrRequired", "true"
+        ));
+        return OperationResult.from(connection.send(Operation.EXTRACT_VALUES, data));
     }
 
     @Override
     public OperationResult findDuplicates(String storageKey) {
-        return OperationResult.from(connection.send(Operation.FIND_DUPLICATES, storageKey));
+        String data = JsonObject.of(Map.of("storageKey", storageKey));
+        return OperationResult.from(connection.send(Operation.FIND_DUPLICATES, data));
     }
 }

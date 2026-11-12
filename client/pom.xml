@@ -30,6 +30,10 @@
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <version>3.2.4</version>
+        </dependency><dependency>
+            <groupId>io.github.mkpaz</groupId>
+            <artifactId>atlantafx-base</artifactId>
+            <version>3.0.0</version>
         </dependency>
         <dependency>
             <groupId>io.github.cdimascio</groupId>

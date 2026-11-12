@@ -1,64 +1,77 @@
 package org.coursework.config;
 
 import io.github.cdimascio.dotenv.Dotenv;
-import lombok.AccessLevel;
-import lombok.Getter;
-import org.coursework.exception.BadEnvVariableException;
-import org.coursework.exception.ServerException;
-
 import java.nio.charset.Charset;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.function.Function;
+import org.coursework.exception.BadEnvVariableException;
 
-@Getter
-public class ServerConfig {
-    @Getter(AccessLevel.NONE)
-    private final Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
-    private final String dbUrl;
-    private final String dbUsername;
-    private final String dbPassword;
-    private final boolean showSql;
-    private final int serverPort;
-    private final int maxUsers;
-    private final int soTimeout;
-    private final String defaultUsername;
-    private final String defaultPassword;
-    private final Path storageDir;
-    private final Charset documentCharset;
-    private final Path detPath;
-    private final Path recPath;
-    private final Path dictPath;
+public record ServerConfig(String dbUrl, String dbUsername, String dbPassword, boolean showSql, int serverPort, int maxUsers, int soTimeout,
+                           String defaultUsername, String defaultPassword, Path storageDir, Charset documentCharset, Duration storageGracePeriod,
+                           int batchLimit) {
 
-    public ServerConfig() {
-        dbUrl = dotenv.get("DB_URL");
-        if (dbUrl == null) {
-            throw new BadEnvVariableException("Не задана обязательная переменная окружения DB_URL");
-        }
-        dbUsername = dotenv.get("DB_USERNAME");
-        if (dbUsername == null) {
-            throw new BadEnvVariableException("Не задана обязательная переменная окружения DB_USERNAME");
-        }
-        dbPassword = dotenv.get("DB_PASSWORD");
-        if (dbPassword == null) {
-            throw new BadEnvVariableException("Не задана обязательная переменная окружения DB_PASSWORD");
-        }
-        try {
-            showSql = Boolean.parseBoolean(dotenv.get("HIBERNATE_SHOW_SQL", "false"));
-            serverPort = Integer.parseInt(dotenv.get("SERVER_PORT", "6666"));
-            maxUsers = Integer.parseInt(dotenv.get("MAX_USERS", "5"));
-            soTimeout = Integer.parseInt(dotenv.get("SO_TIMEOUT", "120000"));
-            defaultUsername = dotenv.get("DEFAULT_USERNAME", "admin");
-            defaultPassword = dotenv.get("DEFAULT_PASSWORD", "adminpass");
-            storageDir = Path.of(dotenv.get("STORAGE_DIR", "uploads")).toAbsolutePath().normalize();
-            documentCharset = Charset.forName(dotenv.get("DOCUMENT_CHARSET", "UTF-8"));
+	private static final Dotenv DOTENV = Dotenv.configure().ignoreIfMissing().load();
 
-            detPath = Path.of(dotenv.get("DET_PATH", "ocr_models/det.onnx")).toAbsolutePath().normalize();
-            recPath = Path.of(dotenv.get("REC_PATH", "ocr_models/rec.onnx")).toAbsolutePath().normalize();
-            dictPath = Path.of(dotenv.get("DICT_PATH", "ocr_models/dict.txt")).toAbsolutePath().normalize();
-        } catch (NumberFormatException e) {
-            throw new BadEnvVariableException("Не удалось прочитать числовые переменные окружения (неверный формат)");
-        } catch (Exception e) {
-            throw new BadEnvVariableException("Не удалось прочитать переменные окружения");
-        }
+	public static ServerConfig get() {
+		return Holder.INSTANCE;
+	}
+
+	private static final class Holder {
+		private static final ServerConfig INSTANCE = create();
+	}
+
+	private static ServerConfig create() {
+        // @formatter:off
+        return new ServerConfig(
+                readRequired("DB_URL"),
+                readRequired("DB_USERNAME"),
+                readRequired("DB_PASSWORD"),
+                readVariable("HIBERNATE_SHOW_SQL", "false", Boolean::parseBoolean),
+                readVariable("SERVER_PORT", "6666", Integer::parseInt),
+                readVariable("MAX_USERS", "5", Integer::parseInt),
+                readVariable("SO_TIMEOUT", "300000", Integer::parseInt),
+                readRequired("DEFAULT_USERNAME"),
+                readRequired("DEFAULT_PASSWORD"),
+                readVariable("STORAGE_DIR","uploads", ServerConfig::toPath),
+                readVariable("DOCUMENT_CHARSET", "UTF-8", Charset::forName),
+                readVariable("STORAGE_GC_GRACE_PERIOD_HRS", "24", (string) -> Duration.ofDays(Long.parseLong(string))),
+                readVariable("STORAGE_GC_BATCH_LIMIT", "10000", Integer::parseInt));
+        // @formatter:on
+
     }
+
+	private static String readRequired(String name) {
+		String raw = DOTENV.get(name);
+		if (raw == null || raw.isBlank()) {
+			throw new BadEnvVariableException("Не задана обязательная переменная окружения " + name);
+		}
+		return raw;
+	}
+
+	private static String readVariable(String name, String defaultValue) {
+		String raw = DOTENV.get(name, defaultValue);
+		if (raw == null || raw.isBlank()) {
+			throw new BadEnvVariableException("Не задана переменная окружения " + name);
+		}
+		return raw;
+	}
+
+	private static <T> T readVariable(String name, String defaultValue, Function<String, T> converter) {
+		String raw = readVariable(name, defaultValue);
+		try {
+			return converter.apply(raw);
+		} catch (RuntimeException e) {
+			throw new BadEnvVariableException("Не удалось прочитать переменную окружения " + name + ": " + raw, e);
+		}
+	}
+
+	private static Path toPath(String value) {
+		try {
+			return Path.of(value).toAbsolutePath().normalize();
+		} catch (InvalidPathException e) {
+			throw new IllegalArgumentException("Некорректный путь: " + value, e);
+		}
+	}
 }

@@ -1,30 +1,32 @@
 package org.coursework.config;
 
-import org.coursework.document.entity.Document;
-import org.coursework.user.entity.User;
+import org.coursework.model.entity.document.Document;
+import org.coursework.model.entity.lock.SystemLock;
+import org.coursework.model.entity.user.User;
 import org.hibernate.SessionFactory;
 import org.hibernate.jpa.HibernatePersistenceConfiguration;
 import org.hibernate.tool.schema.Action;
 
-public class HibernateConfiguration {
-    private static SessionFactory INSTANCE;
+public final class HibernateConfiguration {
 
-    public static synchronized SessionFactory create(ServerConfig serverConfig) {
-        if(INSTANCE != null){
-            return INSTANCE;
-        }
+	private HibernateConfiguration() {
+	}
 
-        INSTANCE = new HibernatePersistenceConfiguration("IDP")
-                .managedClasses(User.class, Document.class)
-                .jdbcUrl(serverConfig.getDbUrl())
-                .jdbcCredentials(
-                        serverConfig.getDbUsername(),
-                        serverConfig.getDbPassword()
-                )
-                .showSql(serverConfig.isShowSql(), true, false)
-                .schemaToolingAction(Action.UPDATE)
-                .createEntityManagerFactory();
+	private static final class Holder {
+		private static final SessionFactory INSTANCE = create(ServerConfig.get());
+	}
 
-        return INSTANCE;
-    }
+	public static SessionFactory get() {
+		return Holder.INSTANCE;
+	}
+
+	private static SessionFactory create(ServerConfig serverConfig) {
+		return new HibernatePersistenceConfiguration("IDP").managedClasses(User.class, Document.class, SystemLock.class).jdbcUrl(serverConfig.dbUrl())
+		    .jdbcCredentials(serverConfig.dbUsername(), serverConfig.dbPassword()).showSql(serverConfig.showSql(), true, false)
+		    .schemaToolingAction(Action.UPDATE).createEntityManagerFactory();
+	}
+
+	public static void close() {
+		Holder.INSTANCE.close();
+	}
 }

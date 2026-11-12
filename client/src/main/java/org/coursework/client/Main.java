@@ -1,5 +1,6 @@
 package org.coursework.client;
 
+import atlantafx.base.theme.*;
 import javafx.application.Application;
 import javafx.stage.Stage;
 import org.coursework.client.config.ClientConfig;
@@ -20,6 +21,7 @@ public class Main extends Application {
 
     @Override
     public void start(Stage stage) {
+        Application.setUserAgentStylesheet(new CupertinoLight().getUserAgentStylesheet());
         ClientConfig config = ClientConfig.load();
         connection = new SocketConnection(config.host(), config.port(), config.connectTimeoutMs(), config.readTimeoutMs());
         userApi = new RemoteUserApi(connection);
