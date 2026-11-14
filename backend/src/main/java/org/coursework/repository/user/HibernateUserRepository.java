@@ -19,6 +19,8 @@ public class HibernateUserRepository implements UserRepository {
 		this.sessionFactory = sessionFactory;
 		this.defaultUsername = defaultUsername;
 		this.defaultPassword = defaultPassword;
+
+        init();
 	}
 
 	public Optional<User> findByUsername(String username) {
@@ -99,6 +101,8 @@ public class HibernateUserRepository implements UserRepository {
 
 				session.persist(admin);
 			}
+
+
 		});
 	}
 }

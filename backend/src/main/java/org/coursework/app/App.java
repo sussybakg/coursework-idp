@@ -21,6 +21,8 @@ import org.coursework.network.dispatch.RequestDispatcher;
 import org.coursework.network.protocol.Operation;
 import org.coursework.network.server.Server;
 import org.coursework.processing.analysis.*;
+import org.coursework.processing.analysis.RegexKeywordSummarizer;
+import org.coursework.processing.analysis.Summarizer;
 import org.coursework.processing.ocr.PaddleOcr;
 import org.coursework.repository.document.DocumentRepository;
 import org.coursework.repository.document.HibernateDocumentRepository;
@@ -28,6 +30,7 @@ import org.coursework.repository.user.HibernateUserRepository;
 import org.coursework.repository.user.UserRepository;
 import org.coursework.security.RolePermissionRegistry;
 import org.coursework.service.document.DocumentService;
+import org.coursework.service.document.OcrJobService;
 import org.coursework.service.user.UserService;
 import org.coursework.storage.DocumentStorage;
 import org.coursework.storage.LocalDocumentStorage;
@@ -41,24 +44,25 @@ public class App {
 	public static void main(String[] args) {
 
 		ServerConfig serverConfig;
+        OcrConfig ocrConfig;
 		try {
 			serverConfig = ServerConfig.get();
+            ocrConfig = OcrConfig.get();
 		} catch (BadEnvVariableException e) {
 			log.error("Ошибка чтения переменных окружения", e);
 			return;
 		}
 
 		try (SessionFactory sessionFactory = HibernateConfiguration.get()) {
-			Server server = createServer(sessionFactory, serverConfig);
+			Server server = createServer(sessionFactory, serverConfig, ocrConfig);
 			Runtime.getRuntime().addShutdownHook(new Thread(server::shutdown));
 			server.serve();
 		}
 	}
 
-	private static Server createServer(SessionFactory sessionFactory, ServerConfig serverConfig) {
+	private static Server createServer(SessionFactory sessionFactory, ServerConfig serverConfig, OcrConfig ocrConfig) {
 		// все что связано с юзерами
         UserRepository userRepository = new HibernateUserRepository(sessionFactory, serverConfig.defaultUsername(), serverConfig.defaultPassword());
-		userRepository.init();
 		UserService userService = new UserService(userRepository);
 		UserMapper userMapper = new UserMapper();
 		UserValidator userValidator = new UserValidator();
@@ -70,17 +74,18 @@ public class App {
 
         // сборщик мусора
         OrphanDocumentGC collector = new OrphanDocumentGC(documentRepository,
-                (LocalDocumentStorage) documentStorage, ServerConfig.get().storageGracePeriod(),
-                ServerConfig.get().batchLimit(), false);
-        ScheduledExecutorService scheduler = initializeScheduler(collector);
+                (LocalDocumentStorage) documentStorage, serverConfig.storageGracePeriod(),
+                serverConfig.batchLimit(), false);
+        ScheduledExecutorService scheduler = initializeScheduler(collector, serverConfig.gcFrequency());
 
         // извлечение текста и тд
         FieldExtractor fieldExtractor = new RegexFieldExtractor(StandardRules.all());
 		Classifier classifier = new KeywordClassifier();
-		OcrConfig ocrConfig = OcrConfig.get();
+		Summarizer summarizer = new RegexKeywordSummarizer();
 		PaddleOcr paddleOcr = initializeOcr(ocrConfig);
-		DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper, fieldExtractor, classifier, serverConfig
-		    .documentCharset(), paddleOcr);
+        OcrJobService ocrJobService = new OcrJobService(documentRepository, documentStorage, paddleOcr);
+		DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper,
+                ocrJobService, fieldExtractor, classifier, summarizer, serverConfig.documentCharset());
 		MetadataValidator metadataValidator = new MetadataValidator();
 
 		// @formatter:off
@@ -96,8 +101,12 @@ public class App {
                 Map.entry(Operation.DOWNLOAD_DOCUMENT, new FindDocumentByStorageKeyAction(documentService, documentMapper, metadataValidator)),
                 Map.entry(Operation.GET_DOCUMENT_LIST, new FindAllDocumentsAction(documentService, documentMapper)),
                 Map.entry(Operation.FIND_DUPLICATES, new FindDuplicatesAction(documentService, documentMapper, metadataValidator)),
+                Map.entry(Operation.EXTRACT_TEXT, new ExtractTextAction(documentService, documentMapper)),
                 Map.entry(Operation.EXTRACT_VALUES, new ExtractFieldsAction(documentService, documentMapper, metadataValidator)),
-                Map.entry(Operation.CLASSIFY, new ClassifyDocumentAction(documentService, documentMapper, metadataValidator)));
+                Map.entry(Operation.GET_DOCUMENT_STATUS, new GetDocumentStatusAction(documentService, documentMapper)),
+                Map.entry(Operation.START_OCR, new StartOcrAction(documentService, documentMapper)),
+                Map.entry(Operation.CLASSIFY, new ClassifyDocumentAction(documentService, documentMapper, metadataValidator)),
+                Map.entry(Operation.SUMMARIZE, new SummarizeDocumentAction(documentService, documentMapper)));
         // @formatter:on
         ExceptionTranslator translator = new ExceptionTranslator();
 		RolePermissionRegistry rolePermissionRegistry = new RolePermissionRegistry();
@@ -105,7 +114,7 @@ public class App {
 		int port = serverConfig.serverPort();
 		int maxUsers = serverConfig.maxUsers();
 		int soTimeout = serverConfig.soTimeout();
-		return new Server(port, maxUsers, soTimeout, requestDispatcher, scheduler);
+		return new Server(port, maxUsers, soTimeout, requestDispatcher, scheduler, ocrJobService);
 	}
 
 	private static PaddleOcr initializeOcr(OcrConfig ocrConfig) {
@@ -116,7 +125,7 @@ public class App {
 		}
 	}
 
-    private static ScheduledExecutorService initializeScheduler(OrphanDocumentGC collector) {
+    private static ScheduledExecutorService initializeScheduler(OrphanDocumentGC collector, long gcFrequency) {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "orphan-document-gc");
             t.setDaemon(true);
@@ -128,7 +137,7 @@ public class App {
             } catch (Exception e) {
                 log.error("GC: ошибка прогона: " + e.getMessage());
             }
-        }, 1, 24 * 60, TimeUnit.MINUTES);
+        }, 1, gcFrequency, TimeUnit.HOURS);
 
         return scheduler;
     }

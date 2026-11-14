@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.Optional;
 import org.coursework.exception.BadRequestException;
 import org.coursework.exception.FormatNotSetException;
-import org.coursework.model.dto.document.DocumentDTO;
-import org.coursework.model.dto.document.DocumentMetadata;
+import org.coursework.model.dto.document.*;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentFormat;
+import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.network.protocol.Request;
 import org.coursework.processing.analysis.Classification;
 import org.coursework.processing.analysis.ExtractedField;
@@ -60,39 +60,60 @@ public class DocumentMapper {
 		}
 	}
 
+	public int readMaxSentences(Request request) {
+		try {
+			String data = request.getData();
+			if (data == null || data.isBlank()) {
+				return 5; // default
+			}
+			var node = mapper.readTree(data).get("maxSentences");
+			return node != null ? node.asInt(5) : 5;
+		} catch (Exception e) {
+			return 5; // default on error
+		}
+	}
+
 	public DocumentDTO toDto(Document document) {
-		return new DocumentDTO(document.getOriginalFilename(), document.getFormat(), document.getSizeBytes(), document.getSha256(), document.getStorageKey());
+		return new DocumentDTO(document.getOriginalFilename(), document.getFormat(), document.getSizeBytes(), document.getSha256(), document.getStorageKey(), document.getStatus());
 	}
 
-	public String dtoToJson(DocumentDTO documentDTO) {
-		try {
-			return mapper.writeValueAsString(documentDTO);
-		} catch (JacksonException | NullPointerException e) {
-			throw new BadRequestException("Не удалось записать данные о документе", e);
-		}
+	public String documentToJson(DocumentDTO documentDTO) {
+		return write(documentDTO);
 	}
 
-	public String documentsToJson(List<DocumentDTO> documents) {
-		try {
-			return mapper.writeValueAsString(documents);
-		} catch (JacksonException | NullPointerException e) {
-			throw new BadRequestException("Не удалось преобразовать список документов", e);
-		}
-	}
+    public String textToJson(DocumentTextDTO dto)  {
+        return write(dto);
+    }
 
-	public String fieldsToJson(List<ExtractedField> fields) {
-		try {
-			return mapper.writeValueAsString(fields);
-		} catch (JacksonException | NullPointerException e) {
-			throw new BadRequestException("Не удалось преобразовать список документов", e);
-		}
-	}
+    public String storageKeyToJson(String key) {
+        return write(new StorageKeyDTO(key));
+    }
 
 	public String classificationToJson(Classification classifications) {
-		try {
-			return mapper.writeValueAsString(classifications);
-		} catch (JacksonException | NullPointerException e) {
-			throw new BadRequestException("Не удалось преобразовать список документов", e);
-		}
+		return write(classifications);
 	}
+
+    public String documentsToJson(List<DocumentDTO> documents) {
+        return write(documents);
+    }
+
+    public String fieldsToJson(List<ExtractedField> fields) {
+        return write(fields);
+    }
+
+    public String summaryToJson(DocumentSummaryDTO summary) {
+        return write(summary);
+    }
+
+    public String statusToJson(DocumentStatus status) {
+        return write(new DocumentStatusDTO(status));
+    }
+
+    private String write(Object object){
+        try {
+            return mapper.writeValueAsString(object);
+        } catch (JacksonException | NullPointerException e) {
+            throw new BadRequestException("Не удалось преобразовать данные в json", e);
+        }
+    }
 }

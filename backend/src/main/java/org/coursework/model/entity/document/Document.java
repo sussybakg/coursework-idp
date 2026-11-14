@@ -12,6 +12,7 @@ import org.coursework.model.entity.user.User;
 import org.coursework.model.enums.document.DocumentFormat;
 import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.model.enums.document.DocumentType;
+import org.coursework.model.enums.document.TextSource;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -53,6 +54,9 @@ public class Document {
 
 	@Column(columnDefinition = "text")
 	private String documentText;
+
+    @Enumerated(STRING)
+    private TextSource textSource;
 
 	@Enumerated(STRING)
 	private DocumentType docType;

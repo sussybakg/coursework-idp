@@ -12,10 +12,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 
+import org.coursework.client.ui.StatusLabel;
+
 /** Каркас после входа: имя пользователя, кнопка выхода и вкладки с содержимым. */
 public class MainView {
     private final Button logoutButton = new Button("Выйти из аккаунта");
-    private final Label statusLabel = new Label();
+    private final StatusLabel statusLabel = new StatusLabel();
     private final BorderPane root = new BorderPane();
 
     public MainView(String username, Parent documents, Parent users) {
@@ -41,7 +43,6 @@ public class MainView {
     public void setBusy(boolean busy) { logoutButton.setDisable(busy); }
 
     public void showError(String message) {
-        statusLabel.setStyle("-fx-text-fill: #c62828;");
-        statusLabel.setText(message);
+        statusLabel.showError(message);
     }
 }

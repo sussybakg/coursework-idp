@@ -143,6 +143,32 @@ public class Main {
                     System.out.println("Ошибка извлечения полей: "
                             + extractResponse.getMessage());
                 }
+
+                // SUMMARIZE
+                String summarizeData = objectMapper.writeValueAsString(
+                        Map.of(
+                                "storageKey", storageKey,
+                                "ocrRequired", ocrRequired,
+                                "maxSentences", 5
+                        )
+                );
+                Response summarizeResponse = sendRequest(
+                        out,
+                        in,
+                        new Request(
+                                id++,
+                                Operation.SUMMARIZE,
+                                summarizeData
+                        )
+                );
+
+                if (summarizeResponse.isSuccess()) {
+                    System.out.println("Суммаризация:");
+                    System.out.println(String.valueOf(summarizeResponse.getData()));
+                } else {
+                    System.out.println("Ошибка суммаризации: "
+                            + summarizeResponse.getMessage());
+                }
             }
 
             // SUMMARY
@@ -235,7 +261,7 @@ public class Main {
             );
         }
 
-        String storageKey = String.valueOf(response.getData());
+        String storageKey = extractStorageKey(response.getData());
 
         System.out.println("Storage key: " + storageKey);
 
@@ -264,5 +290,13 @@ public class Main {
         System.out.println("Success: " + response.isSuccess());
         System.out.println("Message: " + response.getMessage());
         System.out.println("Data: " + response.getData());
+    }
+
+    private static String extractStorageKey(String json) {
+        try {
+            return objectMapper.readTree(json).get("storageKey").asText();
+        } catch (Exception e) {
+            throw new IllegalStateException("Не удалось извлечь storageKey из ответа: " + json, e);
+        }
     }
 }

@@ -63,7 +63,7 @@ public class OrphanDocumentGC {
         }
 
         if (candidates.isEmpty()) {
-            log.info("Сборка мусора завершена, в хранилище пусто.");
+            log.info("Сборка мусора завершена, кандидатов на удаление нет.");
             return;
         }
 

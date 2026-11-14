@@ -19,7 +19,8 @@ public class StageNavigator implements Navigator {
     private final UserApi userApi;
     private final DocumentApi documentApi;
     private final BackgroundExecutor executor;
-    private final Scene scene = new Scene(new StackPane(), 760, 600);
+    private final Scheduler scheduler = new FxScheduler();
+    private final Scene scene = new Scene(new StackPane(), 1100, 720);
 
     public StageNavigator(Stage stage, UserApi userApi, DocumentApi documentApi, BackgroundExecutor executor) {
         this.userApi = userApi;
@@ -39,7 +40,7 @@ public class StageNavigator implements Navigator {
     @Override
     public void showMain(String username) {
         DocumentsView documentsView = new DocumentsView();
-        new DocumentsPresenter(documentsView, documentApi, executor, this);
+        new DocumentsPresenter(documentsView, documentApi, executor, scheduler, this);
 
         UserManagementView usersView = new UserManagementView();
         new UserManagementPresenter(usersView, userApi, executor, this);

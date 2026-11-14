@@ -1,40 +1,65 @@
 package org.coursework.client.ui.users;
 
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
-import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-/** Вкладка «Пользователи»: регистрация и удаление. Только отображение. */
+import org.coursework.client.ui.StatusLabel;
+
+/** Вкладка «Пользователи»: две карточки по центру (регистрация и удаление). Только отображение. */
 public class UserManagementView {
+
     private final TextField newUsernameField = new TextField();
     private final PasswordField newPasswordField = new PasswordField();
     private final Button registerButton = new Button("Зарегистрировать");
     private final TextField deleteUsernameField = new TextField();
     private final Button deleteButton = new Button("Удалить");
-    private final Label statusLabel = new Label();
-    private final VBox root = new VBox(10);
+    private final StatusLabel statusLabel = new StatusLabel();
+    private final StackPane root = new StackPane();
 
     public UserManagementView() {
         newUsernameField.setPromptText("Логин нового пользователя");
         newPasswordField.setPromptText("Пароль");
         deleteUsernameField.setPromptText("Логин удаляемого пользователя");
-        statusLabel.setWrapText(true);
+        registerButton.setDefaultButton(false);
+        registerButton.setMaxWidth(Double.MAX_VALUE);
+        deleteButton.setMaxWidth(Double.MAX_VALUE);
 
-        root.setPadding(new Insets(24));
-        root.setMaxWidth(420);
-        root.getChildren().addAll(
-                new Label("Регистрация пользователя"), newUsernameField, newPasswordField, registerButton,
-                new Separator(),
-                new Label("Удаление пользователя"), deleteUsernameField, deleteButton,
-                new Separator(),
-                statusLabel);
+        VBox registerCard = card("Регистрация пользователя", newUsernameField, newPasswordField, registerButton);
+        VBox deleteCard = card("Удаление пользователя", deleteUsernameField, deleteButton);
+
+        statusLabel.setMaxWidth(Double.MAX_VALUE);
+
+        VBox column = new VBox(16, registerCard, deleteCard, statusLabel);
+        column.setMaxWidth(420);
+        column.setMaxHeight(Region.USE_PREF_SIZE);
+
+        root.setPadding(new Insets(32, 24, 24, 24));
+        root.setAlignment(Pos.TOP_CENTER);
+        root.getChildren().add(column);
+    }
+
+    private static VBox card(String title, Node... content) {
+        Label heading = new Label(title);
+        heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+        VBox box = new VBox(10, heading);
+        box.getChildren().addAll(content);
+        box.setPadding(new Insets(18));
+        box.setStyle("-fx-background-color: -color-bg-subtle;"
+                + "-fx-background-radius: 10;"
+                + "-fx-border-color: -color-border-default;"
+                + "-fx-border-radius: 10;");
+        return box;
     }
 
     public Parent root() { return root; }
@@ -68,12 +93,7 @@ public class UserManagementView {
         return alert.showAndWait().filter(button -> button == ButtonType.OK).isPresent();
     }
 
-    public void showInfo(String message) { show(message, "-fx-text-fill: #2e7d32;"); }
+    public void showInfo(String message) { statusLabel.showInfo(message); }
 
-    public void showError(String message) { show(message, "-fx-text-fill: #c62828;"); }
-
-    private void show(String message, String style) {
-        statusLabel.setStyle(style);
-        statusLabel.setText(message);
-    }
+    public void showError(String message) { statusLabel.showError(message); }
 }

@@ -11,7 +11,7 @@ public record ClientConfig(String host, int port, int connectTimeoutMs, int read
                 env.get("SERVER_ADDRESS", "localhost"),
                 (int) number(env, "SERVER_PORT", 6666),
                 (int) number(env, "CONNECT_TIMEOUT", 3000),
-                (int) number(env, "READ_TIMEOUT", 60_000),          // загрузка и анализ документов могут быть долгими
+                (int) number(env, "READ_TIMEOUT", 300_000),         // OCR многостраничного PDF может идти минуты; не меньше SO_TIMEOUT сервера
                 number(env, "MAX_FILE_BYTES", 20L * 1024 * 1024));
     }
 

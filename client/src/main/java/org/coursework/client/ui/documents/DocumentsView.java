@@ -1,79 +1,123 @@
 package org.coursework.client.ui.documents;
 
-import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.geometry.Insets;
-import javafx.scene.Parent;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.Label;
-import javafx.scene.control.SplitPane;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
-import org.coursework.client.document.DocumentInfo;
-import org.coursework.client.document.Labels;
-import org.coursework.client.document.TableData;
-
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
-/** Вкладка «Документы»: таблица документов, кнопки операций и таблица с результатом. Решений не принимает. */
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Separator;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+
+import org.coursework.client.document.DocumentInfo;
+import org.coursework.client.document.TableData;
+import org.coursework.client.ui.StatusLabel;
+
+/**
+ * Вкладка «Документы»: список, кнопки операций, чекбокс OCR, таблица результата анализа
+ * и отдельное поле с текстом документа. Решений не принимает.
+ */
 @SuppressWarnings("deprecation")      // CONSTRAINED_RESIZE_POLICY в JavaFX 21 помечена устаревшей, но работает
 public class DocumentsView {
+
+    private static final String RESULT_TITLE = "Результат анализа";
+    private static final String TEXT_TITLE = "Текст документа";
+
     private final Button uploadButton = new Button("Загрузить…");
-    private final Button refreshButton = new Button("Обновить список");
+    private final Button refreshButton = new Button("Обновить");
     private final Button downloadButton = new Button("Скачать…");
     private final Button deleteButton = new Button("Удалить");
+    private final CheckBox ocrCheckBox = new CheckBox("Распознавать через OCR");
     private final Button classifyButton = new Button("Классифицировать");
     private final Button extractButton = new Button("Извлечь поля");
+    private final Button textButton = new Button("Показать текст");
     private final Button duplicatesButton = new Button("Найти дубликаты");
+    private final Button summarizeButton = new Button("Суммаризация");
 
     private final TableView<DocumentInfo> documentsTable = new TableView<>();
-    private final Label resultTitle = new Label("Результат");
+    private final Label resultTitle = new Label(RESULT_TITLE);
     private final TableView<List<String>> resultTable = new TableView<>();
-    private final Label statusLabel = new Label();
+    private final Label textTitle = new Label(TEXT_TITLE);
+    private final TextArea textArea = new TextArea();
+
+    private final StatusLabel statusLabel = new StatusLabel();
+    private boolean busy;
+    private boolean waiting;
+    private final ProgressBar progress = new ProgressBar(ProgressBar.INDETERMINATE_PROGRESS);
     private final BorderPane root = new BorderPane();
 
     public DocumentsView() {
-        FlowPane buttons = new FlowPane(8, 8, uploadButton, refreshButton, downloadButton, deleteButton,
-                classifyButton, extractButton, duplicatesButton);
-        buttons.setPadding(new Insets(12, 16, 8, 16));
+        ocrCheckBox.setTooltip(new Tooltip("Для PDF-сканов без текстового слоя. Работает медленнее обычного чтения."));
+
+        FlowPane fileButtons = new FlowPane(8, 8, uploadButton, downloadButton, deleteButton, refreshButton);
+        FlowPane analysisButtons = new FlowPane(8, 8, ocrCheckBox, classifyButton, extractButton, textButton, duplicatesButton, summarizeButton);
+        analysisButtons.setAlignment(Pos.CENTER_LEFT);
+        VBox toolbar = new VBox(8, fileButtons, analysisButtons);
+        toolbar.setPadding(new Insets(12, 16, 8, 16));
 
         documentsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         documentsTable.getColumns().add(column("Файл", d -> d.filename().isEmpty() ? "—" : d.filename()));
         documentsTable.getColumns().add(column("Формат", DocumentInfo::format));
-        documentsTable.getColumns().add(column("Тип документа", d -> Labels.value(d.docType())));
-        documentsTable.getColumns().add(column("Статус", d -> Labels.value(d.status())));
+        documentsTable.getColumns().add(column("Размер", DocumentInfo::sizeText));
         documentsTable.setPlaceholder(new Label("Документов пока нет. Нажмите «Загрузить…»"));
 
         resultTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         resultTable.setPlaceholder(new Label("Выберите документ и нажмите кнопку анализа"));
-        VBox resultBox = new VBox(6, resultTitle, resultTable);
-        resultBox.setPadding(new Insets(8, 16, 0, 16));
-        VBox.setVgrow(resultTable, Priority.ALWAYS);
+        VBox resultBox = section(resultTitle, resultTable);
 
-        VBox documentsBox = new VBox(6, new Label("Документы"), documentsTable);
-        documentsBox.setPadding(new Insets(0, 16, 8, 16));
-        VBox.setVgrow(documentsTable, Priority.ALWAYS);
+        textArea.setEditable(false);
+        textArea.setWrapText(true);
+        textArea.setPromptText("Выберите документ и нажмите «Показать текст»");
+        VBox textBox = section(textTitle, textArea);
 
-        SplitPane split = new SplitPane(documentsBox, resultBox);
-        split.setOrientation(javafx.geometry.Orientation.VERTICAL);
-        split.setDividerPositions(0.5);
+        SplitPane details = new SplitPane(resultBox, textBox);
+        details.setDividerPositions(0.4);
 
-        statusLabel.setWrapText(true);
-        statusLabel.setPadding(new Insets(6, 16, 10, 16));
+        VBox documentsBox = section(new Label("Документы"), documentsTable);
+        SplitPane split = new SplitPane(documentsBox, details);
+        split.setOrientation(Orientation.VERTICAL);
+        split.setDividerPositions(0.38);
 
-        root.setTop(buttons);
+        progress.setPrefWidth(110);
+        progress.setVisible(false);
+        HBox.setHgrow(statusLabel, Priority.ALWAYS);
+        statusLabel.setMaxWidth(Double.MAX_VALUE);
+        HBox bottom = new HBox(12, statusLabel, progress);
+        bottom.setAlignment(Pos.CENTER_LEFT);
+        bottom.setPadding(new Insets(6, 16, 10, 16));
+
+        root.setTop(new VBox(toolbar, new Separator()));
         root.setCenter(split);
-        root.setBottom(statusLabel);
+        root.setBottom(bottom);
+    }
+
+    private static VBox section(Label title, javafx.scene.Node content) {
+        title.setStyle("-fx-font-weight: bold;");
+        VBox box = new VBox(6, title, content);
+        box.setPadding(new Insets(8, 16, 8, 16));
+        VBox.setVgrow(content, Priority.ALWAYS);
+        return box;
     }
 
     private static TableColumn<DocumentInfo, String> column(String title, Function<DocumentInfo, String> value) {
@@ -84,17 +128,25 @@ public class DocumentsView {
 
     public Parent root() { return root; }
 
-    // ----- выбор -----
+    // ----- выбор и ввод -----
 
     public Optional<DocumentInfo> selected() {
         return Optional.ofNullable(documentsTable.getSelectionModel().getSelectedItem());
+    }
+
+    public boolean ocrRequired() { return ocrCheckBox.isSelected(); }
+
+    /** OCR есть только у PDF: для остальных форматов чекбокс блокируется и снимается. */
+    public void setOcrAvailable(boolean available) {
+        ocrCheckBox.setDisable(!available);
+        if (!available) ocrCheckBox.setSelected(false);
     }
 
     public Optional<Path> chooseFileToUpload() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Выберите документ");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
-                "Документы", "*.pdf", "*.docx", "*.txt", "*.png", "*.jpg", "*.jpeg"));
+                "Документы", "*.pdf", "*.docx", "*.txt"));
         File file = chooser.showOpenDialog(root.getScene().getWindow());
         return Optional.ofNullable(file).map(File::toPath);
     }
@@ -122,7 +174,12 @@ public class DocumentsView {
     public void onDelete(Runnable h) { deleteButton.setOnAction(e -> h.run()); }
     public void onClassify(Runnable h) { classifyButton.setOnAction(e -> h.run()); }
     public void onExtract(Runnable h) { extractButton.setOnAction(e -> h.run()); }
+    public void onShowText(Runnable h) { textButton.setOnAction(e -> h.run()); }
     public void onFindDuplicates(Runnable h) { duplicatesButton.setOnAction(e -> h.run()); }
+    public void onSummarize(Runnable h) { summarizeButton.setOnAction(e -> h.run()); }
+    public void onSelectionChanged(Runnable h) {
+        documentsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> h.run());
+    }
 
     // ----- отображение -----
 
@@ -142,28 +199,44 @@ public class DocumentsView {
         resultTable.getItems().setAll(data.rows());
     }
 
+    public void showText(String title, String text) {
+        textTitle.setText(title);
+        textArea.setText(text);
+        textArea.positionCaret(0);
+    }
+
     public void clearResult() {
-        resultTitle.setText("Результат");
+        resultTitle.setText(RESULT_TITLE);
         resultTable.getColumns().clear();
         resultTable.getItems().clear();
+        textTitle.setText(TEXT_TITLE);
+        textArea.clear();
     }
 
     public void setBusy(boolean busy) {
+        this.busy = busy;
         uploadButton.setDisable(busy);
         refreshButton.setDisable(busy);
         downloadButton.setDisable(busy);
         deleteButton.setDisable(busy);
         classifyButton.setDisable(busy);
         extractButton.setDisable(busy);
+        textButton.setDisable(busy);
         duplicatesButton.setDisable(busy);
+        summarizeButton.setDisable(busy);
+        progress.setVisible(busy || waiting);
+        if (busy) statusLabel.showNeutral("Выполняется запрос…");
     }
 
-    public void showInfo(String message) { show(message, "-fx-text-fill: #2e7d32;"); }
-
-    public void showError(String message) { show(message, "-fx-text-fill: #c62828;"); }
-
-    private void show(String message, String style) {
-        statusLabel.setStyle(style);
-        statusLabel.setText(message);
+    /** Ожидание фонового распознавания: индикатор крутится, кнопки остаются доступными. */
+    public void setWaiting(boolean waiting) {
+        this.waiting = waiting;
+        progress.setVisible(busy || waiting);
     }
+
+    public void showNeutral(String message) { statusLabel.showNeutral(message); }
+
+    public void showInfo(String message) { statusLabel.showInfo(message); }
+
+    public void showError(String message) { statusLabel.showError(message); }
 }

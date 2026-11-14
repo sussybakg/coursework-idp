@@ -36,4 +36,19 @@ public class NetworkCall {
             }
         });
     }
+
+    /**
+     * Вызов без блокировки кнопок: для фонового опроса, пока пользователь работает дальше.
+     * При потере связи возвращает на экран входа; при другой ошибке вызывает onFailure и показывает её текст.
+     */
+    public <T> void runQuiet(Supplier<T> work, Consumer<T> onSuccess, Runnable onFailure) {
+        executor.run(work, onSuccess, error -> {
+            if (Errors.isConnectionLost(error)) {
+                navigator.showLogin("Соединение потеряно, войдите снова");
+            } else {
+                onFailure.run();
+                errorSink.accept(Errors.describe(error));
+            }
+        });
+    }
 }

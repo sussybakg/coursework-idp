@@ -30,7 +30,7 @@ public class FindDocumentByStorageKeyAction implements Action {
 	public DispatchResult execute(Request request, RequestContext context) {
 		String storageKey = mapper.readStorageKey(request);
 		DocumentContent documentContent = service.findByStorageKeyWithContent(storageKey, context.principal());
-		String data = mapper.dtoToJson(mapper.toDto(documentContent.document()));
+		String data = mapper.documentToJson(mapper.toDto(documentContent.document()));
 		log.info("Найден документ с storageKey = {}", documentContent.document().getStorageKey());
 		return new DispatchResult(new Response(request.getId(), true, "Найден документ с storageKey = " + storageKey, data, documentContent
 		    .content()), new SessionChange.None());

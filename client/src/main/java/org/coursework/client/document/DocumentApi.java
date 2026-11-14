@@ -1,17 +1,17 @@
 package org.coursework.client.document;
 
-import org.coursework.client.network.ConnectionException;
-import org.coursework.client.user.OperationResult;
-
 import java.nio.file.Path;
 import java.util.List;
 
+import org.coursework.client.user.OperationResult;
+
 /**
  * Операции с документами. Отказы сервера возвращаются как success = false,
- * проблемы связи — {@link ConnectionException}.
+ * проблемы связи — {@link org.coursework.client.network.ConnectionException}.
  */
 public interface DocumentApi {
-    /** При успехе в data лежит storageKey нового документа. */
+
+    /** При успехе в data лежит storageKey нового документа (клиент достаёт его из JSON ответа). */
     OperationResult upload(Path file);
 
     /** @throws IllegalArgumentException если ответ сервера не удалось разобрать */
@@ -21,10 +21,26 @@ public interface DocumentApi {
 
     OperationResult delete(String storageKey);
 
-    OperationResult classify(String storageKey);
+    /** @param ocr true для сканов: текст распознаётся OCR вместо чтения текстового слоя (только PDF) */
+    OperationResult classify(String storageKey, boolean ocr);
 
-    OperationResult extractValues(String storageKey);
+    OperationResult extractValues(String storageKey, boolean ocr);
 
-    /** Документы, совпадающие с выбранным. Формат списка в data разбирает {@link TableParser}. */
-    OperationResult findDuplicates(String storageKey);
+    /** Текст документа целиком; при успехе лежит в data (клиент достаёт его из поля text JSON-ответа). */
+    OperationResult extractText(String storageKey, boolean ocr);
+
+    /** Экстрактивная суммаризация документа.
+     * @param maxSentences максимальное число предложений в суммаризации */
+    OperationResult summarize(String storageKey, boolean ocr, int maxSentences);
+
+    /** Все дубликаты, доступные пользователю: сервер не принимает аргументов. */
+    OperationResult findDuplicates();
+
+    /**
+     * Запустить распознавание документа в фоне: сервер отвечает сразу, а результат появляется позже.
+     * Ход распознавания смотрят через {@link #status}.
+     */
+    OperationResult startOcr(String storageKey);
+
+    StatusResult status(String storageKey);
 }

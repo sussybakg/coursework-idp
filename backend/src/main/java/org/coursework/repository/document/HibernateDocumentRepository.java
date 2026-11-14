@@ -12,6 +12,7 @@ import org.coursework.model.entity.document.Document;
 import org.coursework.model.entity.user.User;
 import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.model.enums.document.DocumentType;
+import org.coursework.model.enums.document.TextSource;
 import org.hibernate.SessionFactory;
 import org.hibernate.exception.ConstraintViolationException;
 
@@ -20,6 +21,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
 
 	public HibernateDocumentRepository(SessionFactory sessionFactory) {
 		this.sessionFactory = sessionFactory;
+
+        init();
 	}
 
 	@Override
@@ -54,13 +57,36 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	}
 
 	@Override
-	public boolean updateDocumentText(long documentId, String documentText) {
-		return sessionFactory.fromTransaction(session -> session
-		    .createMutationQuery("update Document d set d.documentText = :documentText, status = :newStatus where id = :id")
-		    .setParameter("documentText", documentText).setParameter("newStatus", DocumentStatus.PROCESSED).setParameter("id", documentId).executeUpdate()) > 0;
-	}
+	public void updateDocumentText(String storageKey, String documentText, TextSource textSource) {
+        sessionFactory.fromTransaction(session -> session
+                .createMutationQuery("update Document d set d.documentText = :documentText, status = :newStatus, textSource = :textSource where storageKey = :storageKey")
+                .setParameter("documentText", documentText)
+                .setParameter("newStatus", DocumentStatus.PROCESSED)
+                .setParameter("textSource", textSource)
+                .setParameter("storageKey", storageKey)
+                .executeUpdate());
+    }
 
-	@Override
+    @Override
+    public void updateDocumentType(String storageKey, DocumentType docType) {
+        sessionFactory.fromTransaction(session -> session
+                .createMutationQuery("update Document d set d.docType = :docType where storageKey = :storageKey")
+                .setParameter("docType", docType)
+                .setParameter("storageKey", storageKey)
+                .executeUpdate());
+    }
+
+    @Override
+    public void updateStatus(String storageKey, DocumentStatus status) {
+        sessionFactory.fromTransaction(session -> session
+                .createMutationQuery("update Document d set d.status = :status where storageKey = :storageKey")
+                .setParameter("status", status)
+                .setParameter("storageKey", storageKey)
+                .executeUpdate());
+    }
+
+
+    @Override
 	public boolean deleteByStorageKey(String storageKey, long ownerId) {
 		try {
 			return sessionFactory
@@ -116,8 +142,10 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			return Optional.empty();
 		}
 		try {
-			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("from Document where storageKey = :storageKey", Document.class)
-			    .setParameter("storageKey", storageKey).uniqueResultOptional());
+			return sessionFactory.fromTransaction(session -> session
+                    .createSelectionQuery("from Document where storageKey = :storageKey", Document.class)
+			        .setParameter("storageKey", storageKey)
+                    .uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения документа с storageKey = " + storageKey, e);
 		}
@@ -156,4 +184,50 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			throw new RepositoryException("Ошибка получения дубликатов документов", e);
 		}
 	}
+
+    @Override
+    public Optional<DocumentStatus> getDocumentStatus(String storageKey) {
+        if (storageKey == null) {
+            return Optional.empty();
+        }
+        try {
+            return sessionFactory.fromTransaction(session -> session
+                    .createSelectionQuery("select d.status from Document d where d.storageKey = :storageKey", DocumentStatus.class)
+                    .setParameter("storageKey", storageKey)
+                    .uniqueResultOptional()
+            );
+        } catch (Exception e) {
+            throw new RepositoryException("Ошибка получения статуса документа", e);
+        }
+    }
+
+    @Override
+    public Optional<DocumentStatus> getDocumentStatus(String storageKey, long ownerId) {
+        if (storageKey == null) {
+            return Optional.empty();
+        }
+        try {
+            return sessionFactory.fromTransaction(session -> session
+                    .createSelectionQuery("select d.status from Document d where d.storageKey = :storageKey and d.owner.id = :ownerId", DocumentStatus.class)
+                    .setParameter("storageKey", storageKey)
+                    .setParameter("ownerId", ownerId)
+                    .uniqueResultOptional()
+            );
+        } catch (Exception e) {
+            throw new RepositoryException("Ошибка получения статуса документа", e);
+        }
+    }
+
+    public void init(){
+        try {
+            sessionFactory.inTransaction(session -> {
+                session.createMutationQuery("update Document set status = :failed where status = :processing")
+                        .setParameter("failed", DocumentStatus.FAILED)
+                        .setParameter("processing", DocumentStatus.PROCESSING)
+                        .executeUpdate();
+            });
+        } catch (Exception e) {
+            throw new RepositoryException("Ошибка очистки зависших документов", e);
+        }
+    }
 }

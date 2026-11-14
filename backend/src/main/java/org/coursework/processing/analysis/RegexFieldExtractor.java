@@ -21,14 +21,17 @@ public class RegexFieldExtractor implements FieldExtractor {
 		if (text == null || text.isBlank())
 			return List.of();
 		Set<ExtractedField> found = new LinkedHashSet<>();
-		for (FieldRule rule : rules) {
-			Matcher m = rule.pattern().matcher(text);
-			while (m.find()) {
-				String value = rule.normalizer().apply(m);
-				if (value != null)
-					found.add(new ExtractedField(rule.type(), value));
-			}
-		}
+        for (FieldRule rule : rules) {
+            Matcher m = rule.pattern().matcher(text);
+            int from = 0;
+            while (m.find()) {
+                String value = rule.normalizer().apply(m);
+                if (value == null)
+                    continue;
+                found.add(new ExtractedField(rule.type(), value, LabelFinder.find(text, m.start(), from)));
+                from = m.end();
+            }
+        }
 		return List.copyOf(found);
 	}
 }

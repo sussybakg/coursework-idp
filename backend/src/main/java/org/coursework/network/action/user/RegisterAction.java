@@ -3,6 +3,7 @@ package org.coursework.network.action.user;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
 import org.coursework.mapper.user.UserMapper;
+import org.coursework.model.dto.document.IdDTO;
 import org.coursework.model.dto.user.UserCredentials;
 import org.coursework.model.entity.user.User;
 import org.coursework.network.action.Action;
@@ -34,7 +35,7 @@ public class RegisterAction implements Action {
 
 		User user = userService.save(credentials.getUsername(), credentials.getPassword());
 		log.info("Зарегистрирован пользователь с username = {}", user.getUsername());
-		return new DispatchResult(new Response(request.getId(), true, "Регистрация прошла успешно", String.valueOf(user.getId())), new SessionChange.None());
+		return new DispatchResult(new Response(request.getId(), true, "Регистрация прошла успешно", userMapper.idToJson(new IdDTO(user.getId()))), new SessionChange.None());
 	}
 
 	@Override

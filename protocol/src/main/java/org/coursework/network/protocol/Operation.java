@@ -17,9 +17,12 @@ public enum Operation {
 
     // analysis
     CLASSIFY,
+    EXTRACT_TEXT,
     SUMMARIZE,
     VALIDATE,
     EXTRACT_VALUES,
     CREATE_REPORT,
     EXPORT,
+    START_OCR,
+    GET_DOCUMENT_STATUS
 }

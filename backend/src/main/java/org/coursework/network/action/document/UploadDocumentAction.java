@@ -35,8 +35,8 @@ public class UploadDocumentAction implements Action {
 
 		DocumentDTO documentDTO = service.upload(context.principal(), metadata.filename(), metadata.sha256(), metadata.format(), content);
 		log.info("Загружен документ с storageKey = {}", documentDTO.storageKey());
-		return new DispatchResult(new Response(request.getId(), true, "Документ " + documentDTO.originalFilename() + " успешно сохранен", documentDTO
-		    .storageKey()), new SessionChange.None());
+		return new DispatchResult(new Response(request.getId(), true, "Документ " + documentDTO.originalFilename() + " успешно сохранен",
+                mapper.storageKeyToJson(documentDTO.storageKey())), new SessionChange.None());
 	}
 
 	@Override

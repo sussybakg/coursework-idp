@@ -11,6 +11,7 @@ public interface UserApi {
 
     OperationResult logout();
 
+    /** При успехе в data лежит id нового пользователя (клиент достаёт его из JSON ответа). */
     OperationResult register(String username, String password);
 
     OperationResult deleteUser(String username);

@@ -15,6 +15,8 @@ import org.coursework.network.dispatch.RequestDispatcher;
 import org.coursework.network.protocol.Response;
 import org.coursework.network.session.Session;
 import org.coursework.network.session.SessionListener;
+import org.coursework.processing.ocr.PaddleOcr;
+import org.coursework.service.document.OcrJobService;
 
 @Log4j2
 public class Server implements SessionListener {
@@ -24,16 +26,18 @@ public class Server implements SessionListener {
 	private final int soTimeout;
 	private final RequestDispatcher requestDispatcher;
     private final ScheduledExecutorService gcScheduler;
+    private final OcrJobService ocrJobService;
 	private final AtomicBoolean running;
 	private final AtomicBoolean stopped;
 	private final Set<Session> activeSessions;
 
-	public Server(int port, int maxUsers, int soTimeout, @NonNull RequestDispatcher requestDispatcher, @NonNull ScheduledExecutorService gcScheduler) {
+	public Server(int port, int maxUsers, int soTimeout, @NonNull RequestDispatcher requestDispatcher, @NonNull ScheduledExecutorService gcScheduler, OcrJobService ocrJobService) {
 		threadPoolExecutor = new ThreadPoolExecutor(maxUsers, maxUsers, 0L, TimeUnit.MILLISECONDS, new SynchronousQueue<>(), new ThreadPoolExecutor.AbortPolicy());
 		this.port = port;
 		this.soTimeout = soTimeout;
 		this.requestDispatcher = requestDispatcher;
         this.gcScheduler = gcScheduler;
+        this.ocrJobService = ocrJobService;
 		this.serverSocket = null;
 		this.running = new AtomicBoolean(false);
 		this.stopped = new AtomicBoolean(false);
@@ -144,6 +148,8 @@ public class Server implements SessionListener {
 		} catch (InterruptedException e) {
 			threadPoolExecutor.shutdownNow();
 			Thread.currentThread().interrupt();
-		}
+		} finally {
+            ocrJobService.close();
+        }
 	}
 }

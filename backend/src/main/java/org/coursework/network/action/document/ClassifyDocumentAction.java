@@ -31,7 +31,7 @@ public class ClassifyDocumentAction implements Action {
 		String storageKey = mapper.readStorageKey(request);
 		boolean ocrRequired = mapper.readOcrRequired(request);
 		Classification classification = service.classifyDocument(storageKey, context.principal(), ocrRequired);
-		log.info("Успешная классификация полей документа storageKey = {}", storageKey);
+        log.info("Успешная классификация полей документа storageKey = {}", storageKey);
 		return new DispatchResult(new Response(request.getId(), true, "Успешная классификация документа", mapper
 		    .classificationToJson(classification)), new SessionChange.None());
 	}

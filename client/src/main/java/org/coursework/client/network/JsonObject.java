@@ -3,14 +3,20 @@ package org.coursework.client.network;
 import java.util.Map;
 import java.util.StringJoiner;
 
-/** Собирает плоский JSON-объект из строк. Нужен, чтобы кавычки и слеши в пароле не ломали запрос. */
+/** Собирает плоский JSON-объект из строк, чисел и логических значений. Нужен, чтобы кавычки и слеши в пароле не ломали запрос. */
 public final class JsonObject {
     private JsonObject() {}
 
-    public static String of(Map<String, String> fields) {
+    public static String of(Map<String, ?> fields) {
         StringJoiner json = new StringJoiner(",", "{", "}");
-        fields.forEach((key, value) -> json.add(quote(key) + ":" + quote(value)));
+        fields.forEach((key, value) -> json.add(quote(key) + ":" + render(value)));
         return json.toString();
+    }
+
+    /** Логические значения и числа пишутся как есть, всё остальное - строкой в кавычках. */
+    private static String render(Object value) {
+        if (value instanceof Boolean || value instanceof Number) return value.toString();
+        return quote(String.valueOf(value));
     }
 
     private static String quote(String s) {

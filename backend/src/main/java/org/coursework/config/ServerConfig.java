@@ -10,7 +10,7 @@ import org.coursework.exception.BadEnvVariableException;
 
 public record ServerConfig(String dbUrl, String dbUsername, String dbPassword, boolean showSql, int serverPort, int maxUsers, int soTimeout,
                            String defaultUsername, String defaultPassword, Path storageDir, Charset documentCharset, Duration storageGracePeriod,
-                           int batchLimit) {
+                           long gcFrequency, int batchLimit) {
 
 	private static final Dotenv DOTENV = Dotenv.configure().ignoreIfMissing().load();
 
@@ -36,7 +36,8 @@ public record ServerConfig(String dbUrl, String dbUsername, String dbPassword, b
                 readRequired("DEFAULT_PASSWORD"),
                 readVariable("STORAGE_DIR","uploads", ServerConfig::toPath),
                 readVariable("DOCUMENT_CHARSET", "UTF-8", Charset::forName),
-                readVariable("STORAGE_GC_GRACE_PERIOD_HRS", "24", (string) -> Duration.ofDays(Long.parseLong(string))),
+                readVariable("STORAGE_GC_GRACE_PERIOD_HRS", "24", (string) -> Duration.ofHours(Long.parseLong(string))),
+                readVariable("STORAGE_GC_FREQUENCY_HRS", "24", Long::parseLong),
                 readVariable("STORAGE_GC_BATCH_LIMIT", "10000", Integer::parseInt));
         // @formatter:on
 

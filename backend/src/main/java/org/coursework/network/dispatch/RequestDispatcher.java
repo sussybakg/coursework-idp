@@ -24,11 +24,12 @@ public class RequestDispatcher {
 	}
 
 	public DispatchResult dispatch(Request request, RequestContext context) {
-		Action action = actions.get(request.getOperation());
-
-        if (request.getOperation() == null){
+        if (request.getOperation() == null) {
             return translator.translate(request, "Не указана операция");
         }
+
+		Action action = actions.get(request.getOperation());
+
 		if (action == null) {
 			return translator.translate(request, "Неизвестная операция");
 		}

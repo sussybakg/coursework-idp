@@ -2,21 +2,28 @@ package org.coursework.service.document;
 
 import java.nio.charset.Charset;
 import java.util.List;
+import java.util.Optional;
+
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
 import org.coursework.exception.*;
 import org.coursework.mapper.document.DocumentMapper;
 import org.coursework.model.dto.document.DocumentContent;
 import org.coursework.model.dto.document.DocumentDTO;
+import org.coursework.model.dto.document.DocumentSummaryDTO;
+import org.coursework.model.dto.document.DocumentTextDTO;
 import org.coursework.model.dto.document.NewDocument;
 import org.coursework.model.dto.user.Principal;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentFormat;
+import org.coursework.model.enums.document.DocumentStatus;
+import org.coursework.model.enums.document.TextSource;
 import org.coursework.model.enums.user.Role;
 import org.coursework.processing.analysis.Classification;
 import org.coursework.processing.analysis.Classifier;
 import org.coursework.processing.analysis.ExtractedField;
 import org.coursework.processing.analysis.FieldExtractor;
+import org.coursework.processing.analysis.Summarizer;
 import org.coursework.processing.extractors.*;
 import org.coursework.processing.ocr.PaddleOcr;
 import org.coursework.repository.document.DocumentRepository;
@@ -27,20 +34,23 @@ public class DocumentService {
 	private final DocumentRepository repository;
 	private final DocumentStorage storage;
 	private final DocumentMapper mapper;
+    private final OcrJobService ocrJobService;
 	private final FieldExtractor fieldExtractor;
 	private final Classifier classifier;
+	private final Summarizer summarizer;
 	private final Charset documentCharset;
-	private final PaddleOcr paddleOcr;
 
 	public DocumentService(@NonNull DocumentRepository repository, @NonNull DocumentStorage storage, @NonNull DocumentMapper mapper,
-	    @NonNull FieldExtractor fieldExtractor, @NonNull Classifier classifier, @NonNull Charset documentCharset, @NonNull PaddleOcr paddleOcr) {
+        @NonNull OcrJobService ocrJobService, @NonNull FieldExtractor fieldExtractor, @NonNull Classifier classifier,
+        @NonNull Summarizer summarizer, @NonNull Charset documentCharset) {
 		this.repository = repository;
 		this.storage = storage;
 		this.mapper = mapper;
+        this.ocrJobService = ocrJobService;
 		this.fieldExtractor = fieldExtractor;
 		this.classifier = classifier;
+		this.summarizer = summarizer;
 		this.documentCharset = documentCharset;
-		this.paddleOcr = paddleOcr;
 	}
 
 	public DocumentDTO upload(Principal principal, String originalFilename, String sha256, DocumentFormat format, byte[] content) {
@@ -98,39 +108,70 @@ public class DocumentService {
 	}
 
 	public List<ExtractedField> extractFields(String storageKey, Principal principal, boolean ocrRequired) {
-		return fieldExtractor.extract(extractDocumentText(storageKey, principal, ocrRequired));
+		return fieldExtractor.extract(extractDocumentText(storageKey, principal, ocrRequired).text());
 	}
 
 	public Classification classifyDocument(String storageKey, Principal principal, boolean ocrRequired) {
-		String documentText = extractDocumentText(storageKey, principal, ocrRequired);
+		String documentText = extractDocumentText(storageKey, principal, ocrRequired).text();
 		List<ExtractedField> extractedFields = fieldExtractor.extract(documentText);
-		return classifier.classify(documentText, extractedFields);
+		Classification classification = classifier.classify(documentText, extractedFields);
+        repository.updateDocumentType(storageKey, classification.type());
+        return classification;
 	}
 
-	private TextExtractor getTextExtractor(DocumentFormat format, boolean ocrRequired) {
-		if (format == null) {
-			throw new ServerException("Ошибка получения экстрактора текста");
-		}
+    public DocumentTextDTO extractText(String storageKey, Principal principal, boolean ocrRequired) {
+        return extractDocumentText(storageKey, principal, ocrRequired);
+    }
 
-		return switch (format) {
-			case DOCX -> new DocxExtractor();
-			case PDF -> ocrRequired ? new PdfOcrExtractor(paddleOcr) : new PdfExtractor();
-			case TXT -> new TxtExtractor(documentCharset);
-			default -> throw new ServerException("Реализация экстрактора для данного типа файлов не найдена");
-		};
-	}
+    public DocumentSummaryDTO summarize(String storageKey, Principal principal, boolean ocrRequired, int maxSentences) {
+        DocumentTextDTO textDto = extractDocumentText(storageKey, principal, ocrRequired);
+        List<ExtractedField> fields = fieldExtractor.extract(textDto.text());
+        String summary = summarizer.summarize(textDto.text(), fields, maxSentences);
+        return new DocumentSummaryDTO(summary);
+    }
 
-	private String extractDocumentText(String storageKey, Principal principal, boolean ocrRequired) {
-		Document document = findByStorageKey(storageKey, principal);
-		String documentText = document.getDocumentText();
-		if (documentText == null || documentText.isEmpty()) {
-			documentText = getTextExtractor(document.getFormat(), ocrRequired).extract(storage.read(document.getStorageKey()));
-			repository.updateDocumentText(document.getId(), documentText);
-			return documentText;
-		} else {
-			return documentText;
-		}
-	}
+    public void startOcr(String storageKey, Principal principal) {
+        Document document = findByStorageKey(storageKey, principal);
+        if (document.getFormat() != DocumentFormat.PDF) throw new BadRequestException("OCR доступен только для формата PDF");
+        ocrJobService.start(document);
+    }
+
+    public DocumentStatus getDocumentStatus(String storageKey, Principal principal) {
+        Optional<DocumentStatus> documentStatus = isAdmin(principal) ? repository.getDocumentStatus(storageKey) : repository.getDocumentStatus(storageKey, principal.id());
+        if (documentStatus.isEmpty()) throw new DocumentNotFoundException("Документ не найден");
+        return documentStatus.get();
+    }
+
+    private DocumentTextDTO extractDocumentText(String key, Principal principal, boolean ocrRequired) {
+        Document document = findByStorageKey(key, principal);
+        String cached = document.getDocumentText();
+        boolean hasText = cached != null && !cached.isBlank();
+
+        if (ocrRequired) {
+            if (document.getStatus() == DocumentStatus.PROCESSING)
+                throw new BadRequestException("Идёт распознавание, подождите");
+            if (document.getTextSource() != TextSource.OCR || !hasText)
+                throw new BadRequestException("OCR ещё не выполнен: сначала запустите распознавание");
+            return new DocumentTextDTO(cached, document.getTextSource());
+        }
+        if (hasText) return new DocumentTextDTO(cached, document.getTextSource());
+        String text = getTextExtractor(document.getFormat()).extract(storage.read(key));
+        repository.updateDocumentText(document.getStorageKey(), text, TextSource.LAYER);
+        return new DocumentTextDTO(text, TextSource.LAYER);
+    }
+
+    private TextExtractor getTextExtractor(DocumentFormat format) {
+        if (format == null) {
+            throw new ServerException("Ошибка получения экстрактора текста");
+        }
+
+        return switch (format) {
+            case DOCX -> new DocxExtractor();
+            case PDF ->  new PdfExtractor();
+            case TXT -> new TxtExtractor(documentCharset);
+            default -> throw new ServerException("Реализация экстрактора для данного типа файлов не найдена");
+        };
+    }
 
 	private boolean hasAccessToDocument(Document document, Principal principal) {
 		return isAdmin(principal) || principal.id() == document.getOwner().getId();

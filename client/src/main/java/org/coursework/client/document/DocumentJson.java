@@ -29,8 +29,7 @@ final class DocumentJson {
             result.add(new DocumentInfo(key,
                     text(item, "originalFilename", "filename", "name"),
                     text(item, "format"),
-                    text(item, "status"),
-                    text(item, "docType", "type")));
+                    item.path("sizeBytes").asLong(0)));
         }
         if (result.isEmpty() && array.size() > 0) {
             throw new IllegalArgumentException("В списке документов нет поля storageKey: проверьте формат ответа сервера");
