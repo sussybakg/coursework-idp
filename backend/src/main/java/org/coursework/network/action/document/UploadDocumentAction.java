@@ -9,8 +9,6 @@ import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
-import org.coursework.network.protocol.Response;
-import org.coursework.network.session.SessionChange;
 import org.coursework.security.Permission;
 import org.coursework.service.document.DocumentService;
 import org.coursework.validator.document.MetadataValidator;
@@ -32,11 +30,9 @@ public class UploadDocumentAction implements Action {
 		DocumentMetadata metadata = mapper.readMetadata(request);
 		byte[] content = request.getPayload();
 		validator.validate(metadata, content);
-
-		DocumentDTO documentDTO = service.upload(context.principal(), metadata.filename(), metadata.sha256(), metadata.format(), content);
-		log.info("Загружен документ с storageKey = {}", documentDTO.storageKey());
-		return new DispatchResult(new Response(request.getId(), true, "Документ " + documentDTO.originalFilename() + " успешно сохранен",
-                mapper.storageKeyToJson(documentDTO.storageKey())), new SessionChange.None());
+		DocumentDTO document = service.upload(context.principal(), metadata.filename(), metadata.sha256(), metadata.format(), content);
+		log.info("Загружен документ с storageKey = {}", document.storageKey());
+		return DispatchResult.success(request, "Документ " + document.originalFilename() + " успешно сохранен", mapper.storageKeyToJson(document.storageKey()));
 	}
 
 	@Override

@@ -6,7 +6,6 @@ import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
-import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
 import org.coursework.security.Permission;
 
@@ -14,12 +13,11 @@ import org.coursework.security.Permission;
 public class LogoutAction implements Action {
 	@Override
 	public DispatchResult execute(Request request, RequestContext context) {
-		if (context.isAuthenticated()) {
-			log.info("Успешный выход из аккаунта {}", context.principal().username());
-			return new DispatchResult(new Response(request.getId(), true, "Успешный выход из аккаунта", null), new SessionChange.Logout());
-		} else {
+		if (!context.isAuthenticated()) {
 			throw new UserNotLoggedInException("Выход из аккаунта не выполнен: пользователь не авторизован");
 		}
+		log.info("Успешный выход из аккаунта {}", context.principal().username());
+		return DispatchResult.withChange(request, "Успешный выход из аккаунта", null, new SessionChange.Logout());
 	}
 
 	@Override

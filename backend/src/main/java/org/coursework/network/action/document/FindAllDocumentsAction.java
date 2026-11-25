@@ -1,16 +1,12 @@
 package org.coursework.network.action.document;
 
-import java.util.List;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
 import org.coursework.mapper.document.DocumentMapper;
-import org.coursework.model.dto.document.DocumentDTO;
 import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
-import org.coursework.network.protocol.Response;
-import org.coursework.network.session.SessionChange;
 import org.coursework.security.Permission;
 import org.coursework.service.document.DocumentService;
 
@@ -26,10 +22,9 @@ public class FindAllDocumentsAction implements Action {
 
 	@Override
 	public DispatchResult execute(Request request, RequestContext context) {
-		List<DocumentDTO> documents = service.findAll(context.principal());
+		String data = mapper.documentsToJson(service.findAll(context.principal()));
 		log.info("Список документов успешно получен");
-		return new DispatchResult(new Response(request.getId(), true, "Список документов успешно получен", mapper
-		    .documentsToJson(documents)), new SessionChange.None());
+		return DispatchResult.success(request, "Список документов успешно получен", data);
 	}
 
 	@Override

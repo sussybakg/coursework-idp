@@ -51,6 +51,9 @@ public class DocumentsPresenter {
     /** Номер последнего запуска OCR: опрос с устаревшим номером прекращается (выбран другой документ, документ удалён). */
     private int ocrGeneration;
 
+    /** В таблице результата сейчас список отчётов: только тогда «Скачать отчёт» знает, что первый столбец — номер отчёта. */
+    private boolean reportsListShown;
+
     public DocumentsPresenter(DocumentsView view, DocumentApi documentApi, BackgroundExecutor executor,
                               Scheduler scheduler, Navigator navigator) {
         this.view = view;
@@ -67,6 +70,9 @@ public class DocumentsPresenter {
         view.onShowText(this::showText);
         view.onSummarize(this::summarize);
         view.onFindDuplicates(this::findDuplicates);
+        view.onCreateReport(this::createReport);
+        view.onShowReports(this::showReports);
+        view.onDownloadReport(this::downloadReport);
         view.onSelectionChanged(() -> view.setOcrAvailable(view.selected().map(DocumentInfo::isPdf).orElse(true)));
         refresh();
     }
@@ -119,6 +125,7 @@ public class DocumentsPresenter {
                 if (result.success()) {
                     cancelOcrWaiting();
                     ocrReady.remove(document.storageKey());
+                    reportsListShown = false;
                     view.clearResult();
                     view.showInfo(result.message());
                     refresh();
@@ -140,6 +147,7 @@ public class DocumentsPresenter {
                             return;
                         }
                         TableData table = TableParser.parse(result.data(), valueColumn);
+                        reportsListShown = false;
                         view.showTable(title + ": " + document, table);
                         if (table.isEmpty()) view.showInfo(title + ": ничего не найдено" + ocrHint(document, ocr));
                         else view.showInfo(result.message());
@@ -188,10 +196,93 @@ public class DocumentsPresenter {
                 return;
             }
             TableData table = TableParser.parse(result.data(), "Ключ документа");
+            reportsListShown = false;
             view.showTable("Дубликаты", table);
             if (table.isEmpty()) view.showInfo("Дубликатов нет");
             else view.showInfo(result.message());
         });
+    }
+
+    // ----- отчёты -----
+
+    /** Файл выбирается сразу при нажатии; если нужен OCR, отчёт создаётся после распознавания. */
+    private void createReport() {
+        view.selected().ifPresentOrElse(document -> {
+            boolean ocr = ocrFor(document);
+            view.chooseSaveReportFile(reportFileName(document)).ifPresent(target ->
+                    withOcrText(document, ocr, () ->
+                            call.run(() -> createAndSaveReport(document, ocr, target), result -> {
+                                if (result.success()) view.showInfo(result.message());
+                                else view.showError(result.message());
+                            })));
+        }, () -> view.showError(SELECT_FIRST));
+    }
+
+    /** Выполняется в фоновом потоке: создать отчёт на сервере, скачать PDF и записать в выбранный файл. */
+    private OperationResult createAndSaveReport(DocumentInfo document, boolean ocr, Path target) {
+        OperationResult created = documentApi.createReport(document.storageKey(), ocr);
+        if (!created.success()) return created;
+        long id;
+        try {
+            id = Long.parseLong(created.data());
+        } catch (NumberFormatException e) {
+            return new OperationResult(false, "Неожиданный ответ сервера: номер отчёта «" + created.data() + "»", null);
+        }
+        return saveReport(id, target, "Отчёт № " + id + " сохранён: " + target);
+    }
+
+    private OperationResult saveReport(long id, Path target, String successMessage) {
+        DownloadResult pdf = documentApi.exportReport(id);
+        if (!pdf.success()) return new OperationResult(false, "Не удалось скачать отчёт № " + id + ": " + pdf.message(), null);
+        try {
+            Files.write(target, pdf.content());
+            return new OperationResult(true, successMessage, null);
+        } catch (IOException e) {
+            return new OperationResult(false, "Не удалось сохранить файл: " + e.getMessage(), null);
+        }
+    }
+
+    private void showReports() {
+        call.run(documentApi::listReports, result -> {
+            if (!result.success()) {
+                view.showError(result.message());
+                return;
+            }
+            TableData table = TableParser.parse(result.data(), "Отчёт");
+            reportsListShown = !table.isEmpty();
+            view.showTable("Мои отчёты", table);
+            if (table.isEmpty()) view.showInfo("Отчётов пока нет");
+            else view.showInfo(result.message() + ". Выберите отчёт в таблице и нажмите «Скачать отчёт…»");
+        });
+    }
+
+    private void downloadReport() {
+        if (!reportsListShown) {
+            view.showError("Нажмите «Мои отчёты» и выберите отчёт в таблице");
+            return;
+        }
+        view.selectedResultRow().ifPresentOrElse(row -> {
+            long id;
+            try {
+                id = Long.parseLong(row.get(0));
+            } catch (RuntimeException e) {
+                view.showError("Не удалось определить номер отчёта. Обновите список кнопкой «Мои отчёты»");
+                return;
+            }
+            view.chooseSaveReportFile("report-" + id + ".pdf").ifPresent(target ->
+                    call.run(() -> saveReport(id, target, "Отчёт № " + id + " сохранён: " + target), result -> {
+                        if (result.success()) view.showInfo(result.message());
+                        else view.showError(result.message());
+                    }));
+        }, () -> view.showError("Выберите отчёт в таблице"));
+    }
+
+    /** «Отчёт_договор.pdf» для документа «договор.docx». */
+    private static String reportFileName(DocumentInfo document) {
+        String name = suggestedName(document);
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        return "Отчёт_" + base + ".pdf";
     }
 
     // ----- фоновое распознавание -----

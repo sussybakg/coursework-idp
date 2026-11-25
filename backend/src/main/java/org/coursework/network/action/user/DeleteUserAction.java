@@ -10,7 +10,6 @@ import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
-import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
 import org.coursework.security.Permission;
 import org.coursework.service.user.UserService;
@@ -28,19 +27,15 @@ public class DeleteUserAction implements Action {
 	@Override
 	public DispatchResult execute(Request request, RequestContext context) {
 		String username = userMapper.readUsername(request);
-
 		if (!context.isAuthenticated()) {
-			throw new NotAuthorizedException("Не удалось удалить пользователя: вызывающий пользователь " + username + " не авторизован");
+			throw new NotAuthorizedException("Не удалось удалить пользователя: вызывающий пользователь не авторизован");
 		}
-
 		if (context.principal().username().equals(username)) {
 			throw new SelfDeleteException("Не удалось удалить пользователя: удаление самого себя " + username);
 		}
-
 		Principal deletedUser = userService.deleteByUsername(username);
 		log.info("Удален пользователь с username = {}", username);
-		return new DispatchResult(new Response(request.getId(), true, "Успешно удален пользователь с username = "
-		    + username, null), new SessionChange.DeleteUser(deletedUser));
+		return DispatchResult.withChange(request, "Успешно удален пользователь с username = " + username, null, new SessionChange.DeleteUser(deletedUser));
 	}
 
 	@Override

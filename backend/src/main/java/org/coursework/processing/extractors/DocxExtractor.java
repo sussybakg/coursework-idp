@@ -14,7 +14,7 @@ public class DocxExtractor implements TextExtractor {
 		    XWPFWordExtractor extractor = new XWPFWordExtractor(document)) {
 			return extractor.getText();
 		} catch (Exception e) {
-			throw new ExtractorException("Не удалось извлечь текст из файла");
+			throw new ExtractorException("Не удалось извлечь текст из файла", e);
 		}
 	}
 }

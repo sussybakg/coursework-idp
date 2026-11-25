@@ -22,6 +22,9 @@ public final class Labels {
             Map.entry("confidence", "Уверенность"),
             Map.entry("sizeBytes", "Размер, байт"),
             Map.entry("uploadedAt", "Загружен"),
+            Map.entry("title", "Название"),
+            Map.entry("createdAt", "Создан"),
+            Map.entry("sourceStorageKey", "Ключ документа"),
             Map.entry("sha256", "SHA-256"));
 
     private static final Map<String, String> VALUES = Map.ofEntries(

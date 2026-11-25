@@ -24,5 +24,9 @@ public enum Operation {
     CREATE_REPORT,
     EXPORT,
     START_OCR,
-    GET_DOCUMENT_STATUS
+    GET_DOCUMENT_STATUS,
+
+    // reports
+    GET_REPORT_LIST,
+    DELETE_REPORT
 }

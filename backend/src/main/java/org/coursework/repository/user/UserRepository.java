@@ -10,5 +10,5 @@ public interface UserRepository {
 
 	User deleteByUsername(String username);
 
-	void init();
+    void ensureDefaultAdmin();
 }

@@ -1,6 +1,7 @@
 package org.coursework.config;
 
 import org.coursework.model.entity.document.Document;
+import org.coursework.model.entity.document.Report;
 import org.coursework.model.entity.lock.SystemLock;
 import org.coursework.model.entity.user.User;
 import org.hibernate.SessionFactory;
@@ -21,12 +22,8 @@ public final class HibernateConfiguration {
 	}
 
 	private static SessionFactory create(ServerConfig serverConfig) {
-		return new HibernatePersistenceConfiguration("IDP").managedClasses(User.class, Document.class, SystemLock.class).jdbcUrl(serverConfig.dbUrl())
+		return new HibernatePersistenceConfiguration("IDP").managedClasses(User.class, Document.class, Report.class, SystemLock.class).jdbcUrl(serverConfig.dbUrl())
 		    .jdbcCredentials(serverConfig.dbUsername(), serverConfig.dbPassword()).showSql(serverConfig.showSql(), true, false)
 		    .schemaToolingAction(Action.UPDATE).createEntityManagerFactory();
-	}
-
-	public static void close() {
-		Holder.INSTANCE.close();
 	}
 }

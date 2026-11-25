@@ -8,7 +8,7 @@ import org.coursework.model.entity.user.User;
 import org.coursework.model.enums.user.Role;
 import org.hibernate.SessionFactory;
 import org.hibernate.exception.ConstraintViolationException;
-import org.mindrot.jbcrypt.BCrypt;
+import org.coursework.util.PasswordEncoder;
 
 public class HibernateUserRepository implements UserRepository {
 	private final SessionFactory sessionFactory;
@@ -19,18 +19,22 @@ public class HibernateUserRepository implements UserRepository {
 		this.sessionFactory = sessionFactory;
 		this.defaultUsername = defaultUsername;
 		this.defaultPassword = defaultPassword;
-
-        init();
 	}
 
+	@Override
 	public Optional<User> findByUsername(String username) {
 		if (username == null) {
 			return Optional.empty();
 		}
-		return sessionFactory.fromTransaction(session -> session.createSelectionQuery("from User where username = :username", User.class)
-		    .setParameter("username", username).uniqueResultOptional());
+		try {
+			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("from User where username = :username", User.class)
+			    .setParameter("username", username).uniqueResultOptional());
+		} catch (Exception e) {
+			throw new RepositoryException("Ошибка поиска пользователя", e);
+		}
 	}
 
+	@Override
 	public User save(User user) {
 		if (user == null) {
 			throw new NullParametersException("Сохраняемый пользователь null");
@@ -55,6 +59,7 @@ public class HibernateUserRepository implements UserRepository {
 		}
 	}
 
+	@Override
 	public User deleteByUsername(String username) {
 		if (username == null || username.isBlank()) {
 			throw new NullParametersException("Username не может быть null или пустым");
@@ -82,11 +87,12 @@ public class HibernateUserRepository implements UserRepository {
 		} catch (ServerException e) {
 			throw e;
 		} catch (Exception e) {
-			throw new RepositoryException("Ошибка сохранения пользователя", e);
+			throw new RepositoryException("Ошибка удаления пользователя", e);
 		}
 	}
 
-	public void init() {
+    @Override
+	public void ensureDefaultAdmin() {
 		sessionFactory.inTransaction(session -> {
 			SystemLock systemLock = session.find(SystemLock.class, 1L);
 
@@ -97,7 +103,7 @@ public class HibernateUserRepository implements UserRepository {
 			Long userCount = session.createSelectionQuery("SELECT COUNT(u) FROM User u", Long.class).getSingleResult();
 
 			if (userCount == 0) {
-				User admin = new User(defaultUsername, BCrypt.hashpw(defaultPassword, BCrypt.gensalt()), Role.ADMIN);
+				User admin = new User(defaultUsername, PasswordEncoder.encode(defaultPassword), Role.ADMIN);
 
 				session.persist(admin);
 			}

@@ -8,33 +8,27 @@ import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
-import org.coursework.network.protocol.Response;
-import org.coursework.network.session.SessionChange;
 import org.coursework.processing.analysis.ExtractedField;
 import org.coursework.security.Permission;
-import org.coursework.service.document.DocumentService;
-import org.coursework.validator.document.MetadataValidator;
+import org.coursework.service.document.DocumentAnalysisService;
 
 @Log4j2
 public class ExtractFieldsAction implements Action {
-	private final DocumentService service;
+	private final DocumentAnalysisService service;
 	private final DocumentMapper mapper;
-	private final MetadataValidator validator;
 
-	public ExtractFieldsAction(@NonNull DocumentService service, @NonNull DocumentMapper mapper, @NonNull MetadataValidator validator) {
+	public ExtractFieldsAction(@NonNull DocumentAnalysisService service, @NonNull DocumentMapper mapper) {
 		this.service = service;
 		this.mapper = mapper;
-		this.validator = validator;
 	}
 
 	@Override
 	public DispatchResult execute(Request request, RequestContext context) {
 		String storageKey = mapper.readStorageKey(request);
 		boolean ocrRequired = mapper.readOcrRequired(request);
-		List<ExtractedField> extractedFields = service.extractFields(storageKey, context.principal(), ocrRequired);
-		log.info("Успешное извлечение полей документа storageKey = {}", storageKey);
-		return new DispatchResult(new Response(request.getId(), true, "Успешное извлечение полей", mapper
-		    .fieldsToJson(extractedFields)), new SessionChange.None());
+		List<ExtractedField> fields = service.extractFields(storageKey, context.principal(), ocrRequired);
+		log.info("Извлечены поля документа storageKey = {}", storageKey);
+		return DispatchResult.success(request, "Успешное извлечение полей", mapper.fieldsToJson(fields));
 	}
 
 	@Override

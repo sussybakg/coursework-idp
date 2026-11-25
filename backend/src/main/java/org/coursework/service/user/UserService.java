@@ -20,10 +20,6 @@ public class UserService {
 		return userRepository.save(new User(username, PasswordEncoder.encode(password), Role.USER));
 	}
 
-	public Optional<User> findByUsername(String username) {
-		return userRepository.findByUsername(username);
-	}
-
 	public Optional<Principal> authenticate(String username, String password) {
 		Optional<User> user = userRepository.findByUsername(username);
 

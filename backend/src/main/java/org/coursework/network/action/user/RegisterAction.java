@@ -10,8 +10,6 @@ import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
-import org.coursework.network.protocol.Response;
-import org.coursework.network.session.SessionChange;
 import org.coursework.security.Permission;
 import org.coursework.service.user.UserService;
 import org.coursework.validator.user.UserValidator;
@@ -32,10 +30,9 @@ public class RegisterAction implements Action {
 	public DispatchResult execute(Request request, RequestContext context) {
 		UserCredentials credentials = userMapper.readCredentials(request);
 		userValidator.validate(credentials);
-
 		User user = userService.save(credentials.getUsername(), credentials.getPassword());
 		log.info("Зарегистрирован пользователь с username = {}", user.getUsername());
-		return new DispatchResult(new Response(request.getId(), true, "Регистрация прошла успешно", userMapper.idToJson(new IdDTO(user.getId()))), new SessionChange.None());
+		return DispatchResult.success(request, "Регистрация прошла успешно", userMapper.idToJson(new IdDTO(user.getId())));
 	}
 
 	@Override

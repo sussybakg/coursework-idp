@@ -3,21 +3,20 @@ package org.coursework.network.action.document;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
 import org.coursework.mapper.document.DocumentMapper;
+import org.coursework.model.dto.document.DocumentSummaryDTO;
 import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
-import org.coursework.network.protocol.Response;
-import org.coursework.network.session.SessionChange;
 import org.coursework.security.Permission;
-import org.coursework.service.document.DocumentService;
+import org.coursework.service.document.DocumentAnalysisService;
 
 @Log4j2
 public class SummarizeDocumentAction implements Action {
-	private final DocumentService service;
+	private final DocumentAnalysisService service;
 	private final DocumentMapper mapper;
 
-	public SummarizeDocumentAction(@NonNull DocumentService service, @NonNull DocumentMapper mapper) {
+	public SummarizeDocumentAction(@NonNull DocumentAnalysisService service, @NonNull DocumentMapper mapper) {
 		this.service = service;
 		this.mapper = mapper;
 	}
@@ -27,10 +26,9 @@ public class SummarizeDocumentAction implements Action {
 		String storageKey = mapper.readStorageKey(request);
 		boolean ocrRequired = mapper.readOcrRequired(request);
 		int maxSentences = mapper.readMaxSentences(request);
-		var summary = service.summarize(storageKey, context.principal(), ocrRequired, maxSentences);
-		log.info("Успешная суммаризация документа storageKey = {}", storageKey);
-		return new DispatchResult(new Response(request.getId(), true, "Успешная суммаризация документа", mapper
-		    .summaryToJson(summary)), new SessionChange.None());
+		DocumentSummaryDTO summary = service.summarize(storageKey, context.principal(), ocrRequired, maxSentences);
+		log.info("Суммаризирован документ storageKey = {}", storageKey);
+		return DispatchResult.success(request, "Успешная суммаризация документа", mapper.summaryToJson(summary));
 	}
 
 	@Override

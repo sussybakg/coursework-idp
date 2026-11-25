@@ -109,6 +109,25 @@ public class RemoteDocumentApi implements DocumentApi {
         }
     }
 
+    @Override
+    public OperationResult createReport(String storageKey, boolean ocr) {
+        return OperationResult.from(connection.send(Operation.CREATE_REPORT, analysis(storageKey, ocr))).unwrap("id");
+    }
+
+    @Override
+    public OperationResult listReports() {
+        return OperationResult.from(connection.send(Operation.GET_REPORT_LIST, ""));
+    }
+
+    @Override
+    public DownloadResult exportReport(long reportId) {
+        Response response = connection.send(Operation.EXPORT, JsonObject.of(Map.of("id", reportId)));
+        if (!response.isSuccess()) return DownloadResult.failure(response.getMessage());
+        byte[] content = response.getPayload();
+        if (content == null || content.length == 0) return DownloadResult.failure("Сервер не передал файл отчёта");
+        return new DownloadResult(true, response.getMessage(), response.getData(), content);
+    }
+
     /** Тело запроса, где нужен только ключ документа: {"storageKey": "..."}. */
     private static String key(String storageKey) {
         return JsonObject.of(Map.of("storageKey", storageKey));

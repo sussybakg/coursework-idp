@@ -21,8 +21,6 @@ public class HibernateDocumentRepository implements DocumentRepository {
 
 	public HibernateDocumentRepository(SessionFactory sessionFactory) {
 		this.sessionFactory = sessionFactory;
-
-        init();
 	}
 
 	@Override
@@ -59,7 +57,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	@Override
 	public void updateDocumentText(String storageKey, String documentText, TextSource textSource) {
         sessionFactory.fromTransaction(session -> session
-                .createMutationQuery("update Document d set d.documentText = :documentText, status = :newStatus, textSource = :textSource where storageKey = :storageKey")
+                .createMutationQuery("update Document d set d.documentText = :documentText, d.status = :newStatus, d.textSource = :textSource where d.storageKey = :storageKey")
                 .setParameter("documentText", documentText)
                 .setParameter("newStatus", DocumentStatus.PROCESSED)
                 .setParameter("textSource", textSource)
@@ -70,7 +68,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
     @Override
     public void updateDocumentType(String storageKey, DocumentType docType) {
         sessionFactory.fromTransaction(session -> session
-                .createMutationQuery("update Document d set d.docType = :docType where storageKey = :storageKey")
+                .createMutationQuery("update Document d set d.docType = :docType where d.storageKey = :storageKey")
                 .setParameter("docType", docType)
                 .setParameter("storageKey", storageKey)
                 .executeUpdate());
@@ -79,7 +77,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
     @Override
     public void updateStatus(String storageKey, DocumentStatus status) {
         sessionFactory.fromTransaction(session -> session
-                .createMutationQuery("update Document d set d.status = :status where storageKey = :storageKey")
+                .createMutationQuery("update Document d set d.status = :status where d.storageKey = :storageKey")
                 .setParameter("status", status)
                 .setParameter("storageKey", storageKey)
                 .executeUpdate());
@@ -100,7 +98,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	@Override
 	public boolean deleteByStorageKey(String storageKey) {
 		try {
-			return sessionFactory.fromTransaction(session -> session.createMutationQuery("delete from Document where storageKey = :storageKey")
+			return sessionFactory.fromTransaction(session -> session.createMutationQuery("delete from Document d where d.storageKey = :storageKey")
 			    .setParameter("storageKey", storageKey).executeUpdate()) > 0;
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка удаления документа с storageKey = " + storageKey, e);
@@ -143,7 +141,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 		}
 		try {
 			return sessionFactory.fromTransaction(session -> session
-                    .createSelectionQuery("from Document where storageKey = :storageKey", Document.class)
+                    .createSelectionQuery("from Document d where d.storageKey = :storageKey", Document.class)
 			        .setParameter("storageKey", storageKey)
                     .uniqueResultOptional());
 		} catch (Exception e) {
@@ -218,16 +216,13 @@ public class HibernateDocumentRepository implements DocumentRepository {
         }
     }
 
-    public void init(){
-        try {
-            sessionFactory.inTransaction(session -> {
-                session.createMutationQuery("update Document set status = :failed where status = :processing")
-                        .setParameter("failed", DocumentStatus.FAILED)
-                        .setParameter("processing", DocumentStatus.PROCESSING)
-                        .executeUpdate();
-            });
-        } catch (Exception e) {
-            throw new RepositoryException("Ошибка очистки зависших документов", e);
-        }
-    }
+	@Override
+	public void resetInterruptedProcessing() {
+		try {
+			sessionFactory.inTransaction(session -> session.createMutationQuery("update Document d set d.status = :failed where d.status = :processing")
+			    .setParameter("failed", DocumentStatus.FAILED).setParameter("processing", DocumentStatus.PROCESSING).executeUpdate());
+		} catch (Exception e) {
+			throw new RepositoryException("Ошибка очистки зависших документов", e);
+		}
+	}
 }

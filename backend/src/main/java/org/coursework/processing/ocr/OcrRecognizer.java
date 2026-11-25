@@ -44,9 +44,14 @@ public class OcrRecognizer {
 		int rw = Math.max(1, (int) Math.ceil(recH * (double) w / h));
 		int imgW = Math.max(recMinW, rw);
 
+		float[] input;
 		Mat resized = new Mat();
-		Imgproc.resize(crop, resized, new Size(rw, recH));
-		float[] input = toChw(resized, recMean, recStd, imgW); // right side padded with zeros
+		try {
+			Imgproc.resize(crop, resized, new Size(rw, recH));
+			input = toChw(resized, recMean, recStd, imgW); // right side padded with zeros
+		} finally {
+			resized.release();
+		}
 
 		float[][] seq;
 		try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{1, 3, recH, imgW});
@@ -61,8 +66,7 @@ public class OcrRecognizer {
 			throw new OcrException("dict.txt mismatch: model outputs " + classes + " classes, dictionary gives " + chars.size());
 		}
 
-		// greedy CTC decode
-		StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder();
 		float sum = 0;
 		int cnt = 0, prev = 0;
 		for (float[] step : seq) {

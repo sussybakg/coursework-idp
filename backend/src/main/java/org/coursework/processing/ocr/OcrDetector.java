@@ -56,9 +56,14 @@ public class OcrDetector {
 		int rh = Math.max(32, (int) Math.round(h * scale / 32.0) * 32);
 		int rw = Math.max(32, (int) Math.round(w * scale / 32.0) * 32);
 
+		float[] input;
 		Mat resized = new Mat();
-		Imgproc.resize(src, resized, new Size(rw, rh));
-		float[] input = toChw(resized, detMean, detStd, rw);
+		try {
+			Imgproc.resize(src, resized, new Size(rw, rh));
+			input = toChw(resized, detMean, detStd, rw);
+		} finally {
+			resized.release();
+		}
 
 		float[][] prob;
 		try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), new long[]{1, 3, rh, rw});
@@ -70,19 +75,30 @@ public class OcrDetector {
 		int ph = prob.length, pw = prob[0].length;
 
 		Mat probMat = new Mat(ph, pw, CvType.CV_32FC1);
-		float[] flat = new float[ph * pw];
-		for (int y = 0; y < ph; y++)
-			System.arraycopy(prob[y], 0, flat, y * pw, pw);
-		probMat.put(0, 0, flat);
-
 		Mat bin = new Mat();
-		Imgproc.threshold(probMat, bin, detThresh, 255, Imgproc.THRESH_BINARY);
 		Mat bin8 = new Mat();
-		bin.convertTo(bin8, CvType.CV_8UC1);
-
+		Mat hierarchy = new Mat();
 		List<MatOfPoint> contours = new ArrayList<>();
-		Imgproc.findContours(bin8, contours, new Mat(), Imgproc.RETR_LIST, Imgproc.CHAIN_APPROX_SIMPLE);
+		try {
+			float[] flat = new float[ph * pw];
+			for (int y = 0; y < ph; y++)
+				System.arraycopy(prob[y], 0, flat, y * pw, pw);
+			probMat.put(0, 0, flat);
 
+			Imgproc.threshold(probMat, bin, detThresh, 255, Imgproc.THRESH_BINARY);
+			bin.convertTo(bin8, CvType.CV_8UC1);
+			Imgproc.findContours(bin8, contours, hierarchy, Imgproc.RETR_LIST, Imgproc.CHAIN_APPROX_SIMPLE);
+			return boxesFrom(contours, probMat, w, h, pw, ph);
+		} finally {
+			probMat.release();
+			bin.release();
+			bin8.release();
+			hierarchy.release();
+			contours.forEach(MatOfPoint::release);
+		}
+	}
+
+	private List<Point[]> boxesFrom(List<MatOfPoint> contours, Mat probMat, int w, int h, int pw, int ph) {
 		List<Point[]> boxes = new ArrayList<>();
 		int n = Math.min(contours.size(), maxCandidates);
 		for (int i = 0; i < n; i++) {
@@ -94,7 +110,6 @@ public class OcrDetector {
 			if (boxScore(probMat, pts) < boxThresh)
 				continue;
 
-			// unclip: expand the rectangle by d on every side
 			double d = rr.size.area() * unclipRatio / (2 * (rr.size.width + rr.size.height));
 			RotatedRect big = new RotatedRect(rr.center, new Size(rr.size.width + 2 * d, rr.size.height + 2 * d), rr.angle);
 			if (Math.min(big.size.width, big.size.height) < minSize + 2)
@@ -163,7 +178,6 @@ public class OcrDetector {
 		return (float) Core.mean(roi, mask).val[0];
 	}
 
-	/** tl, tr, br, bl */
 	private static Point[] orderPoints(RotatedRect rr) {
 		Point[] p = new Point[4];
 		rr.points(p);

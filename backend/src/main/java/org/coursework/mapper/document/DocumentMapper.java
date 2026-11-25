@@ -2,8 +2,9 @@ package org.coursework.mapper.document;
 
 import java.util.List;
 import java.util.Optional;
-import org.coursework.exception.BadRequestException;
+import lombok.NonNull;
 import org.coursework.exception.FormatNotSetException;
+import org.coursework.mapper.JsonSupport;
 import org.coursework.model.dto.document.*;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentFormat;
@@ -11,109 +12,78 @@ import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.network.protocol.Request;
 import org.coursework.processing.analysis.Classification;
 import org.coursework.processing.analysis.ExtractedField;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 
 public class DocumentMapper {
-	private final ObjectMapper mapper;
+	private static final int DEFAULT_MAX_SENTENCES = 5;
 
-	public DocumentMapper() {
-		this.mapper = new ObjectMapper();
+	private final JsonSupport json;
+
+	public DocumentMapper(@NonNull JsonSupport json) {
+		this.json = json;
 	}
 
 	public DocumentMetadata readMetadata(Request request) {
-		try {
-			String filename = mapper.readTree(request.getData()).get("filename").asString();
-			String sha256 = mapper.readTree(request.getData()).get("sha256").asString();
-			Optional<DocumentFormat> format = DocumentFormat.fromFilename(filename);
-			if (format.isEmpty())
-				throw new FormatNotSetException("Не указано расширение файла");
-			return new DocumentMetadata(filename, sha256, format.get());
-		} catch (JacksonException | NullPointerException e) {
-			throw new BadRequestException("Не удалось извлечь значения полей запроса", e);
-		}
+		JsonNode body = json.readObject(request);
+		String filename = json.requireString(body, "filename");
+		String sha256 = json.requireString(body, "sha256");
+		Optional<DocumentFormat> format = DocumentFormat.fromFilename(filename);
+		if (format.isEmpty())
+			throw new FormatNotSetException("Не указано расширение файла");
+		return new DocumentMetadata(filename, sha256, format.get());
 	}
 
 	public String readStorageKey(Request request) {
-		try {
-			String data = request.getData();
-			if (data == null || data.isBlank()) {
-				throw new BadRequestException("Не указан ключ хранилища");
-			}
-
-			return mapper.readTree(data).get("storageKey").asString();
-		} catch (Exception e) {
-			throw new BadRequestException("Не удалось прочитать ключ хранилища", e);
-		}
+		return json.requireString(json.readObject(request), "storageKey");
 	}
 
 	public boolean readOcrRequired(Request request) {
-		try {
-			String data = request.getData();
-			if (data == null || data.isBlank()) {
-				throw new BadRequestException("Не указан ключ хранилища");
-			}
-
-			return mapper.readTree(data).get("ocrRequired").asBoolean();
-		} catch (Exception e) {
-			throw new BadRequestException("Не удалось прочитать флаг необходимости OCR", e);
-		}
+		return json.requireBoolean(json.readObject(request), "ocrRequired");
 	}
 
 	public int readMaxSentences(Request request) {
 		try {
-			String data = request.getData();
-			if (data == null || data.isBlank()) {
-				return 5; // default
-			}
-			var node = mapper.readTree(data).get("maxSentences");
-			return node != null ? node.asInt(5) : 5;
-		} catch (Exception e) {
-			return 5; // default on error
+			JsonNode node = json.readObject(request).get("maxSentences");
+			return node != null ? node.asInt(DEFAULT_MAX_SENTENCES) : DEFAULT_MAX_SENTENCES;
+		} catch (RuntimeException e) {
+			return DEFAULT_MAX_SENTENCES;
 		}
 	}
 
 	public DocumentDTO toDto(Document document) {
-		return new DocumentDTO(document.getOriginalFilename(), document.getFormat(), document.getSizeBytes(), document.getSha256(), document.getStorageKey(), document.getStatus());
+		return new DocumentDTO(document.getOriginalFilename(), document.getFormat(), document.getSizeBytes(), document.getSha256(),
+		    document.getStorageKey(), document.getStatus());
 	}
 
 	public String documentToJson(DocumentDTO documentDTO) {
-		return write(documentDTO);
+		return json.write(documentDTO);
 	}
 
-    public String textToJson(DocumentTextDTO dto)  {
-        return write(dto);
-    }
-
-    public String storageKeyToJson(String key) {
-        return write(new StorageKeyDTO(key));
-    }
-
-	public String classificationToJson(Classification classifications) {
-		return write(classifications);
+	public String documentsToJson(List<DocumentDTO> documents) {
+		return json.write(documents);
 	}
 
-    public String documentsToJson(List<DocumentDTO> documents) {
-        return write(documents);
-    }
+	public String textToJson(DocumentTextDTO dto) {
+		return json.write(dto);
+	}
 
-    public String fieldsToJson(List<ExtractedField> fields) {
-        return write(fields);
-    }
+	public String storageKeyToJson(String key) {
+		return json.write(new StorageKeyDTO(key));
+	}
 
-    public String summaryToJson(DocumentSummaryDTO summary) {
-        return write(summary);
-    }
+	public String classificationToJson(Classification classification) {
+		return json.write(classification);
+	}
 
-    public String statusToJson(DocumentStatus status) {
-        return write(new DocumentStatusDTO(status));
-    }
+	public String fieldsToJson(List<ExtractedField> fields) {
+		return json.write(fields);
+	}
 
-    private String write(Object object){
-        try {
-            return mapper.writeValueAsString(object);
-        } catch (JacksonException | NullPointerException e) {
-            throw new BadRequestException("Не удалось преобразовать данные в json", e);
-        }
-    }
+	public String summaryToJson(DocumentSummaryDTO summary) {
+		return json.write(summary);
+	}
+
+	public String statusToJson(DocumentStatus status) {
+		return json.write(new DocumentStatusDTO(status));
+	}
 }

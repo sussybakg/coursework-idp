@@ -1,6 +1,5 @@
 package org.coursework.network.action.user;
 
-import java.util.Optional;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
 import org.coursework.exception.UserAlreadyLoggedInException;
@@ -12,7 +11,6 @@ import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
-import org.coursework.network.protocol.Response;
 import org.coursework.network.session.SessionChange;
 import org.coursework.security.Permission;
 import org.coursework.service.user.UserService;
@@ -37,11 +35,10 @@ public class LoginAction implements Action {
 		}
 		UserCredentials credentials = userMapper.readCredentials(request);
 		userValidator.validateLogin(credentials);
-		Optional<Principal> principalOpt = userService.authenticate(credentials.getUsername(), credentials.getPassword());
-		return principalOpt.map(loginResult -> {
-			log.info("Успешный вход в аккаунт с username = {}", credentials.getUsername());
-			return new DispatchResult(new Response(request.getId(), true, "Успешный логин", null), new SessionChange.Authenticate(principalOpt.get()));
-		}).orElseThrow(() -> new UserNotFoundException("Неверный логин или пароль"));
+		Principal principal = userService.authenticate(credentials.getUsername(), credentials.getPassword())
+		    .orElseThrow(() -> new UserNotFoundException("Неверный логин или пароль"));
+		log.info("Успешный вход в аккаунт с username = {}", credentials.getUsername());
+		return DispatchResult.withChange(request, "Успешный логин", null, new SessionChange.Authenticate(principal));
 	}
 
 	@Override

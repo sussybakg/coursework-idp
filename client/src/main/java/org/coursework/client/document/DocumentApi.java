@@ -43,4 +43,16 @@ public interface DocumentApi {
     OperationResult startOcr(String storageKey);
 
     StatusResult status(String storageKey);
+
+    /**
+     * Создать PDF-отчёт по документу. При успехе в data лежит номер отчёта (клиент достаёт его из JSON ответа).
+     * @param ocr true, если отчёт строится по тексту OCR (распознавание должно быть уже выполнено)
+     */
+    OperationResult createReport(String storageKey, boolean ocr);
+
+    /** Список отчётов текущего пользователя: JSON-массив в data. */
+    OperationResult listReports();
+
+    /** Скачать готовый отчёт: PDF лежит в content. Чужие отчёты сервер не отдаёт. */
+    DownloadResult exportReport(long reportId);
 }

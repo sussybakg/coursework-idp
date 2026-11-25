@@ -18,28 +18,30 @@ public class RequestDispatcher {
 
 	public RequestDispatcher(@NonNull Map<Operation, Action> actions, @NonNull RolePermissionRegistry rolePermissionRegistry,
 	    @NonNull ExceptionTranslator translator) {
-		this.actions = actions;
+		this.actions = Map.copyOf(actions);
 		this.rolePermissionRegistry = rolePermissionRegistry;
 		this.translator = translator;
 	}
 
 	public DispatchResult dispatch(Request request, RequestContext context) {
-        if (request.getOperation() == null) {
-            return translator.translate(request, "Не указана операция");
-        }
-
-		Action action = actions.get(request.getOperation());
-
+		Operation operation = request.getOperation();
+		if (operation == null) {
+			return translator.translate(request, "Не указана операция");
+		}
+		Action action = actions.get(operation);
 		if (action == null) {
 			return translator.translate(request, "Неизвестная операция");
 		}
-
+		Permission required = action.getPermission();
+		if (required == null) {
+			return translator.translate(request, "Внутренняя ошибка сервера",
+			    new IllegalStateException("У действия " + action.getClass().getSimpleName() + " не указано требуемое право"));
+		}
 		Role clientRole = context.isAuthenticated() ? context.principal().role() : Role.GUEST;
 		Set<Permission> permissions = rolePermissionRegistry.getPermissions(clientRole);
-		if (!permissions.contains(action.getPermission())) {
+		if (!permissions.contains(required)) {
 			return translator.translate(request, "Недостаточно прав для выполнения операции");
 		}
-
 		try {
 			return action.execute(request, context);
 		} catch (ServerException e) {

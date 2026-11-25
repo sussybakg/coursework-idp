@@ -36,4 +36,6 @@ public interface DocumentRepository {
     Optional<DocumentStatus> getDocumentStatus(String storageKey);
 
     Optional<DocumentStatus> getDocumentStatus(String storageKey, long ownerId);
+
+	void resetInterruptedProcessing();
 }

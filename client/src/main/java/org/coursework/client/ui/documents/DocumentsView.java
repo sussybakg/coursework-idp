@@ -54,6 +54,9 @@ public class DocumentsView {
     private final Button textButton = new Button("Показать текст");
     private final Button duplicatesButton = new Button("Найти дубликаты");
     private final Button summarizeButton = new Button("Суммаризация");
+    private final Button createReportButton = new Button("Создать отчёт (PDF)…");
+    private final Button reportsButton = new Button("Мои отчёты");
+    private final Button downloadReportButton = new Button("Скачать отчёт…");
 
     private final TableView<DocumentInfo> documentsTable = new TableView<>();
     private final Label resultTitle = new Label(RESULT_TITLE);
@@ -73,7 +76,8 @@ public class DocumentsView {
         FlowPane fileButtons = new FlowPane(8, 8, uploadButton, downloadButton, deleteButton, refreshButton);
         FlowPane analysisButtons = new FlowPane(8, 8, ocrCheckBox, classifyButton, extractButton, textButton, duplicatesButton, summarizeButton);
         analysisButtons.setAlignment(Pos.CENTER_LEFT);
-        VBox toolbar = new VBox(8, fileButtons, analysisButtons);
+        FlowPane reportButtons = new FlowPane(8, 8, createReportButton, reportsButton, downloadReportButton);
+        VBox toolbar = new VBox(8, fileButtons, analysisButtons, reportButtons);
         toolbar.setPadding(new Insets(12, 16, 8, 16));
 
         documentsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
@@ -159,6 +163,20 @@ public class DocumentsView {
         return Optional.ofNullable(file).map(File::toPath);
     }
 
+    public Optional<Path> chooseSaveReportFile(String suggestedName) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Сохранить отчёт");
+        chooser.setInitialFileName(suggestedName);
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF", "*.pdf"));
+        File file = chooser.showSaveDialog(root.getScene().getWindow());
+        return Optional.ofNullable(file).map(File::toPath);
+    }
+
+    /** Выбранная строка таблицы результата (значения ячеек по порядку столбцов). */
+    public Optional<List<String>> selectedResultRow() {
+        return Optional.ofNullable(resultTable.getSelectionModel().getSelectedItem());
+    }
+
     public boolean confirmDelete(DocumentInfo document) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
                 "Удалить документ «" + document + "»? Действие необратимо.", ButtonType.OK, ButtonType.CANCEL);
@@ -177,6 +195,9 @@ public class DocumentsView {
     public void onShowText(Runnable h) { textButton.setOnAction(e -> h.run()); }
     public void onFindDuplicates(Runnable h) { duplicatesButton.setOnAction(e -> h.run()); }
     public void onSummarize(Runnable h) { summarizeButton.setOnAction(e -> h.run()); }
+    public void onCreateReport(Runnable h) { createReportButton.setOnAction(e -> h.run()); }
+    public void onShowReports(Runnable h) { reportsButton.setOnAction(e -> h.run()); }
+    public void onDownloadReport(Runnable h) { downloadReportButton.setOnAction(e -> h.run()); }
     public void onSelectionChanged(Runnable h) {
         documentsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> h.run());
     }
@@ -224,6 +245,9 @@ public class DocumentsView {
         textButton.setDisable(busy);
         duplicatesButton.setDisable(busy);
         summarizeButton.setDisable(busy);
+        createReportButton.setDisable(busy);
+        reportsButton.setDisable(busy);
+        downloadReportButton.setDisable(busy);
         progress.setVisible(busy || waiting);
         if (busy) statusLabel.showNeutral("Выполняется запрос…");
     }

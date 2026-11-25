@@ -13,12 +13,14 @@ import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.coursework.exception.OcrException;
 import org.coursework.processing.ocr.Line;
+import org.coursework.processing.ocr.LineAssembler;
 import org.coursework.processing.ocr.PaddleOcr;
+import org.coursework.processing.ocr.TextCleaner;
 import org.opencv.core.Mat;
 
 @Log4j2
 public class PdfOcrExtractor implements TextExtractor {
-	private static final float DPI = 250f; // 200-300: higher = better for small text, but slower
+	private static final float DPI = 250f;
 
 	private final PaddleOcr paddleOcr;
 
@@ -37,14 +39,12 @@ public class PdfOcrExtractor implements TextExtractor {
 				Mat mat = toMat(img);
 				try {
 					List<Line> lines = paddleOcr.recognize(mat);
-					lines.forEach(line -> {
-						out.append(line.text()).append("\n");
-					});
+                    out.append(TextCleaner.cleanLines(LineAssembler.assemble(lines)));
 					out.append('\n');
 				} finally {
 					mat.release();
 				}
-				log.info("Страница {}/{} готова%n", i + 1, pages);
+				log.info("Страница {}/{} готова", i + 1, pages);
 			}
 		} catch (IOException e) {
 			throw new OcrException("Не удалось извлечь текст из документа", e);

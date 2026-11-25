@@ -9,7 +9,6 @@ import java.net.SocketTimeoutException;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
-import org.coursework.exception.NullParametersException;
 import org.coursework.model.dto.user.Principal;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
@@ -45,18 +44,17 @@ public class Session implements Runnable, AutoCloseable {
 					RequestContext context = RequestContext.from(currentUser);
 					if (request != null) {
 						DispatchResult dispatchResult = requestDispatcher.dispatch(request, context);
-						applySessionChange(dispatchResult);
+						applySessionChange(dispatchResult.sessionChange());
 						writeObjectToStream(output, dispatchResult.response());
 					} else {
 						log.warn("Ошибка чтения запроса: запрос null");
 						writeObjectToStream(output, new Response(-1, false, "Невалидный запрос", null));
 					}
 				} catch (SocketTimeoutException e) {
-					log.error("Превышено время ожидания " + clientSocket.getRemoteSocketAddress(), e);
+                    log.warn("Превышено время ожидания {}", clientSocket.getRemoteSocketAddress());
 					try {
 						writeObjectToStream(output, new Response(-1, false, "Превышено время ожидания", null));
-					} catch (IOException ignored) {
-					}
+					} catch (IOException ignored) { }
 					isRunning = false;
 				} catch (IOException | ClassNotFoundException | RuntimeException e) {
 					if (e instanceof EOFException) {
@@ -73,7 +71,8 @@ public class Session implements Runnable, AutoCloseable {
 		} catch (IOException e) {
 			log.error("Ошибка ввода-вывода при работе с клиентом {}", clientSocket.getRemoteSocketAddress(), e);
 		} finally {
-			close();
+            log.info("Закрытие соединения с {}", clientSocket.getRemoteSocketAddress());
+            close();
 			sessionListener.onSessionClose(this);
 		}
 	}
@@ -83,23 +82,20 @@ public class Session implements Runnable, AutoCloseable {
 		currentUser = null;
 		isRunning = false;
 		try {
-			clientSocket.close();
+            clientSocket.close();
 		} catch (IOException ignored) {
 		}
 	}
 
-	private void applySessionChange(DispatchResult dispatchResult) {
-		if (dispatchResult.sessionChange() instanceof SessionChange.Authenticate) {
-			currentUser = ((SessionChange.Authenticate) dispatchResult.sessionChange()).principal();
-		}
-		if (dispatchResult.sessionChange() instanceof SessionChange.Logout) {
+	private void applySessionChange(SessionChange change) {
+		if (change instanceof SessionChange.Authenticate authenticate) {
+			currentUser = authenticate.principal();
+		} else if (change instanceof SessionChange.Logout) {
 			currentUser = null;
-		}
-		if (dispatchResult.sessionChange() instanceof SessionChange.Close) {
+		} else if (change instanceof SessionChange.Close) {
 			isRunning = false;
-		}
-		if (dispatchResult.sessionChange() instanceof SessionChange.DeleteUser) {
-			Principal deletedUser = ((SessionChange.DeleteUser) dispatchResult.sessionChange()).principal();
+		} else if (change instanceof SessionChange.DeleteUser deleteUser) {
+			Principal deletedUser = deleteUser.principal();
 			if (currentUser != null && currentUser.id() == deletedUser.id()) {
 				currentUser = null;
 			}
@@ -108,8 +104,6 @@ public class Session implements Runnable, AutoCloseable {
 	}
 
 	private void writeObjectToStream(ObjectOutputStream output, Response response) throws IOException {
-		if (output == null || response == null)
-			throw new NullParametersException("Ошибка отправки запроса (null)");
 		output.writeObject(response);
 		output.flush();
 		output.reset();
