@@ -15,7 +15,7 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
-import org.coursework.exception.ReportException;
+import org.coursework.exception.report.ReportException;
 import org.coursework.model.dto.report.ReportData;
 
 public class ReportPdfRenderer {
@@ -58,9 +58,9 @@ public class ReportPdfRenderer {
 	}
 
 	private static void draw(Canvas c, ReportData d) throws IOException {
-		c.line(d.title(), c.bold, TITLE_SIZE, MARGIN);
+		c.paragraph(d.title(), c.bold, TITLE_SIZE);
 		c.gap(4);
-		c.line("Сформирован: " + d.generatedAt() + "   Автор: " + d.author(), c.regular, BODY_SIZE, MARGIN);
+		c.paragraph("Сформирован: " + d.generatedAt() + "   Автор: " + d.author(), c.regular, BODY_SIZE);
 
 		c.heading("Сведения о документе");
 		for (ReportData.Property p : d.properties()) {
@@ -105,7 +105,6 @@ public class ReportPdfRenderer {
 		}
 	}
 
-	/** Текущая страница, курсор и примитивы рисования. Новая страница создаётся, когда не хватает места. */
 	private static final class Canvas {
 		private final PDDocument doc;
 		final PDFont regular;
@@ -147,7 +146,6 @@ public class ReportPdfRenderer {
 			y -= height;
 		}
 
-		/** Одна строка текста, уже помещающаяся в ширину. */
 		void line(String text, PDFont font, float size, float x) throws IOException {
 			float height = size * LEADING;
 			ensure(height);
@@ -157,7 +155,7 @@ public class ReportPdfRenderer {
 
 		void heading(String text) throws IOException {
 			gap(12);
-			ensure(HEADING_SIZE * LEADING * 3);          // заголовок не остаётся один в конце страницы
+			ensure(HEADING_SIZE * LEADING * 3);
 			line(text, bold, HEADING_SIZE, MARGIN);
 			stream.setStrokingColor(0.75f);
 			stream.setLineWidth(0.5f);
@@ -183,7 +181,6 @@ public class ReportPdfRenderer {
 			}
 		}
 
-		/** Таблица «Тип | Значение | Графа» с повтором шапки на новой странице. */
 		void fieldsTable(List<ReportData.FieldRow> rows) throws IOException {
 			float total = contentWidth();
 			float[] w = {110f, total * 0.40f, total - 110f - total * 0.40f};
@@ -220,7 +217,6 @@ public class ReportPdfRenderer {
 			stream.stroke();
 		}
 
-		/** Полный текст документа: строки как в источнике, подряд идущие пустые строки схлопываются. */
 		void text(String text) throws IOException {
 			boolean previousBlank = false;
 			for (String raw : text.split("\n", -1)) {
@@ -239,7 +235,6 @@ public class ReportPdfRenderer {
 			}
 		}
 
-		/** Номера страниц рисуются в конце, когда их общее число уже известно. */
 		void finish() throws IOException {
 			stream.close();
 			stream = null;
@@ -272,18 +267,16 @@ public class ReportPdfRenderer {
 			try {
 				return font.getStringWidth(text) / 1000f * size;
 			} catch (IOException | IllegalArgumentException e) {
-				return text.length() * size;             // сюда не попадаем: текст уже очищен, но не падаем на лишней строке
+				return text.length() * size;
 			}
 		}
 
-		/** Убирает управляющие символы, а символы, которых нет в шрифте, заменяет на «?»: иначе PDFBox бросает исключение. */
 		private String clean(String text, PDFont font) {
 			StringBuilder sb = new StringBuilder(text.length());
 			text.codePoints().forEach(cp -> {
 				if (cp == '\t') {
 					sb.append("    ");
 				} else if (cp < 0x20 || cp == 0x7F || (cp >= 0x80 && cp < 0xA0) || cp == 0x2028 || cp == 0x2029) {
-					// управляющий символ: пропускаем
 				} else if (supports(font, cp)) {
 					sb.appendCodePoint(cp);
 				} else {

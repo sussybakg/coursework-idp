@@ -1,12 +1,13 @@
 package org.coursework.client.ui.login;
 
-import org.coursework.client.ui.BackgroundExecutor;
-import org.coursework.client.ui.Errors;
-import org.coursework.client.ui.Navigator;
+import org.coursework.client.network.JsonField;
+
+import org.coursework.client.ui.async.BackgroundExecutor;
+import org.coursework.client.ui.common.Errors;
+import org.coursework.client.ui.navigation.Navigator;
 import org.coursework.client.user.OperationResult;
 import org.coursework.client.user.UserApi;
 
-/** Логика экрана входа: проверить ввод, вызвать API в фоне, показать результат или перейти дальше. */
 public class LoginPresenter {
     private final LoginView view;
     private final UserApi userApi;
@@ -37,7 +38,7 @@ public class LoginPresenter {
     private void onResult(String username, OperationResult result) {
         view.setBusy(false);
         if (result.success()) {
-            navigator.showMain(username);
+            navigator.showMain(username, JsonField.strings(result.data(), "permissions"));
         } else {
             view.showError(result.message());
             view.clearPassword();

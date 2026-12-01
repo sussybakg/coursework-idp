@@ -1,11 +1,10 @@
 package org.coursework.client.ui.main;
 
-import org.coursework.client.ui.BackgroundExecutor;
-import org.coursework.client.ui.Navigator;
-import org.coursework.client.ui.NetworkCall;
+import org.coursework.client.ui.async.BackgroundExecutor;
+import org.coursework.client.ui.async.NetworkCall;
+import org.coursework.client.ui.navigation.Navigator;
 import org.coursework.client.user.UserApi;
 
-/** Выход из аккаунта: общий для всех вкладок. */
 public class MainPresenter {
     private final MainView view;
     private final UserApi userApi;

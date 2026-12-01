@@ -3,19 +3,11 @@ package org.coursework.client.network;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Чтение одного поля из JSON-объекта в data ответа сервера. Контракт: data ответа - всегда JSON,
- * поэтому нестрогого разбора («а вдруг это просто строка») здесь нет.
- */
 public final class JsonField {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private JsonField() {}
 
-    /**
-     * @return значение поля в виде строки (числа и логические значения - в их текстовом виде)
-     * @throws IllegalArgumentException если data - не JSON-объект или в нём нет такого поля
-     */
     public static String required(String json, String name) {
         if (json == null || json.isBlank()) {
             throw new IllegalArgumentException("Сервер не прислал данные");
@@ -33,7 +25,17 @@ public final class JsonField {
         return value.asString("");
     }
 
-    /** Значение необязательного поля; пустая строка, если JSON нечитаем или поля нет. */
+    public static java.util.Set<String> strings(String json, String name) {
+        java.util.Set<String> result = new java.util.LinkedHashSet<>();
+        try {
+            for (JsonNode item : MAPPER.readTree(json).path(name)) {
+                result.add(item.asString(""));
+            }
+        } catch (Exception ignored) {
+        }
+        return result;
+    }
+
     public static String optional(String json, String name) {
         try {
             return required(json, name);

@@ -43,7 +43,7 @@ public class Report {
 	}
 
 	public Report(@NonNull User owner, @NonNull String title, @NonNull String sourceStorageKey, @NonNull String storageKey, long sizeBytes,
-	    @NonNull Instant createdAt) {
+		@NonNull Instant createdAt) {
 		this.owner = owner;
 		this.title = title;
 		this.sourceStorageKey = sourceStorageKey;

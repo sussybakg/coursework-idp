@@ -5,6 +5,8 @@ target/
 .kotlin
 .env
 uploads/
+logs/
+reports/
 
 ### IntelliJ IDEA ###
 .idea/modules.xml

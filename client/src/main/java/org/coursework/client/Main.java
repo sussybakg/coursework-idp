@@ -7,13 +7,13 @@ import org.coursework.client.config.ClientConfig;
 import org.coursework.client.document.DocumentApi;
 import org.coursework.client.document.RemoteDocumentApi;
 import org.coursework.client.network.Connection;
+import org.coursework.client.network.ReconnectingConnection;
 import org.coursework.client.network.SocketConnection;
-import org.coursework.client.ui.BackgroundExecutor;
-import org.coursework.client.ui.StageNavigator;
+import org.coursework.client.ui.async.BackgroundExecutor;
+import org.coursework.client.ui.navigation.StageNavigator;
 import org.coursework.client.user.RemoteUserApi;
 import org.coursework.client.user.UserApi;
 
-/** Точка сборки: создаёт объекты и связывает их. Никакой логики здесь нет. */
 public class Main extends Application {
     private Connection connection;
     private UserApi userApi;
@@ -21,9 +21,9 @@ public class Main extends Application {
 
     @Override
     public void start(Stage stage) {
-        Application.setUserAgentStylesheet(new CupertinoLight().getUserAgentStylesheet());      // только тема, без других средств AtlantaFX
+        Application.setUserAgentStylesheet(new CupertinoLight().getUserAgentStylesheet());
         ClientConfig config = ClientConfig.load();
-        connection = new SocketConnection(config.host(), config.port(), config.connectTimeoutMs(), config.readTimeoutMs());
+        connection = new ReconnectingConnection(new SocketConnection(config.host(), config.port(), config.connectTimeoutMs(), config.readTimeoutMs()));
         userApi = new RemoteUserApi(connection);
         DocumentApi documentApi = new RemoteDocumentApi(connection, config.maxFileBytes());
         executor = new BackgroundExecutor();
@@ -36,7 +36,7 @@ public class Main extends Application {
 
     @Override
     public void stop() {
-        if (userApi != null) userApi.disconnect();      // корректно закрыть сеанс на сервере
+        if (userApi != null) userApi.disconnect();
         if (executor != null) executor.shutdown();
         if (connection != null) connection.close();
     }

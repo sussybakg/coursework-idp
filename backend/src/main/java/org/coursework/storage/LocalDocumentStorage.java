@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import lombok.NonNull;
-import org.coursework.exception.StorageException;
+import org.coursework.exception.document.StorageException;
 
 public class LocalDocumentStorage implements DocumentStorage {
 	private static final Pattern KEY = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
@@ -78,28 +78,28 @@ public class LocalDocumentStorage implements DocumentStorage {
 		}
 	}
 
-    public Stream<StoredFile> listAll() {
-        try {
-            return Files.walk(root)
-                    .filter(Files::isRegularFile)
-                    .filter(p -> !p.getFileName().toString().endsWith(".tmp"))
-                    .map(p -> {
-                        String fileName = p.getFileName().toString();
-                        if (!KEY.matcher(fileName).matches()) {
-                            return null;
-                        }
-                        try {
-                            var attrs = Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class);
-                            return new StoredFile(fileName, attrs.lastModifiedTime().toInstant(), attrs.size());
-                        } catch (IOException e) {
-                            throw new StorageException("Ошибка чтения атрибутов файла " + p, e);
-                        }
-                    })
-                    .filter(Objects::nonNull);
-        } catch (IOException e) {
-            throw new StorageException("Ошибка обхода хранилища", e);
-        }
-    }
+	public Stream<StoredFile> listAll() {
+		try {
+			return Files.walk(root)
+					.filter(Files::isRegularFile)
+					.filter(p -> !p.getFileName().toString().endsWith(".tmp"))
+					.map(p -> {
+						String fileName = p.getFileName().toString();
+						if (!KEY.matcher(fileName).matches()) {
+							return null;
+						}
+						try {
+							var attrs = Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class);
+							return new StoredFile(fileName, attrs.lastModifiedTime().toInstant(), attrs.size());
+						} catch (IOException e) {
+							throw new StorageException("Ошибка чтения атрибутов файла " + p, e);
+						}
+					})
+					.filter(Objects::nonNull);
+		} catch (IOException e) {
+			throw new StorageException("Ошибка обхода хранилища", e);
+		}
+	}
 
 	private void deleteEmptyParentDirectories(Path directory) throws IOException {
 		while (!directory.equals(root)) {

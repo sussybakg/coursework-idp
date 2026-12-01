@@ -2,8 +2,8 @@ package org.coursework.network.action.user;
 
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
-import org.coursework.exception.NotAuthorizedException;
-import org.coursework.exception.SelfDeleteException;
+import org.coursework.exception.access.NotAuthorizedException;
+import org.coursework.exception.user.SelfDeleteException;
 import org.coursework.mapper.user.UserMapper;
 import org.coursework.model.dto.user.Principal;
 import org.coursework.network.action.Action;

@@ -12,9 +12,7 @@ import org.coursework.client.user.OperationResult;
 import org.coursework.network.protocol.Operation;
 import org.coursework.network.protocol.Response;
 
-/** Реализация {@link DocumentApi} поверх протокола. Форматы тела запросов собраны здесь, в одном месте. */
 public class RemoteDocumentApi implements DocumentApi {
-
     private final Connection connection;
     private final long maxFileBytes;
 
@@ -44,23 +42,23 @@ public class RemoteDocumentApi implements DocumentApi {
     @Override
     public List<DocumentInfo> list() {
         Response response = connection.send(Operation.GET_DOCUMENT_LIST, "");
-        if (!response.isSuccess()) {
-            throw new IllegalArgumentException(response.getMessage());
+        if (!response.success()) {
+            throw new IllegalArgumentException(response.message());
         }
-        return DocumentJson.parseList(response.getData());
+        return DocumentJson.parseList(response.data());
     }
 
     @Override
     public DownloadResult download(String storageKey) {
         Response response = connection.send(Operation.DOWNLOAD_DOCUMENT, key(storageKey));
-        if (!response.isSuccess()) return DownloadResult.failure(response.getMessage());
-        byte[] content = response.getPayload();
+        if (!response.success()) return DownloadResult.failure(response.message());
+        byte[] content = response.payload();
         if (content == null) return DownloadResult.failure("Сервер не передал содержимое файла");
-        String expected = DocumentJson.sha256(response.getData());
+        String expected = DocumentJson.sha256(response.data());
         if (!expected.isEmpty() && !expected.equalsIgnoreCase(Sha256.hex(content))) {
             return DownloadResult.failure("Контрольная сумма не совпала: файл повреждён при передаче");
         }
-        return new DownloadResult(true, response.getMessage(), response.getData(), content);
+        return new DownloadResult(true, response.message(), response.data(), content);
     }
 
     @Override
@@ -101,9 +99,9 @@ public class RemoteDocumentApi implements DocumentApi {
     @Override
     public StatusResult status(String storageKey) {
         Response response = connection.send(Operation.GET_DOCUMENT_STATUS, key(storageKey));
-        if (!response.isSuccess()) return StatusResult.failure(response.getMessage());
+        if (!response.success()) return StatusResult.failure(response.message());
         try {
-            return new StatusResult(true, response.getMessage(), DocumentStatus.parse(response.getData()));
+            return new StatusResult(true, response.message(), DocumentStatus.parse(response.data()));
         } catch (IllegalArgumentException e) {
             return StatusResult.failure("Неожиданный ответ сервера: " + e.getMessage());
         }
@@ -122,23 +120,20 @@ public class RemoteDocumentApi implements DocumentApi {
     @Override
     public DownloadResult exportReport(long reportId) {
         Response response = connection.send(Operation.EXPORT, JsonObject.of(Map.of("id", reportId)));
-        if (!response.isSuccess()) return DownloadResult.failure(response.getMessage());
-        byte[] content = response.getPayload();
+        if (!response.success()) return DownloadResult.failure(response.message());
+        byte[] content = response.payload();
         if (content == null || content.length == 0) return DownloadResult.failure("Сервер не передал файл отчёта");
-        return new DownloadResult(true, response.getMessage(), response.getData(), content);
+        return new DownloadResult(true, response.message(), response.data(), content);
     }
 
-    /** Тело запроса, где нужен только ключ документа: {"storageKey": "..."}. */
     private static String key(String storageKey) {
         return JsonObject.of(Map.of("storageKey", storageKey));
     }
 
-    /** Тело запроса анализа: {"storageKey": "...", "ocrRequired": true|false}. */
     private static String analysis(String storageKey, boolean ocr) {
         return JsonObject.of(Map.of("storageKey", storageKey, "ocrRequired", ocr));
     }
 
-    /** Тело запроса суммаризации: {"storageKey": "...", "ocrRequired": true|false, "maxSentences": N}. */
     private static String summarizeBody(String storageKey, boolean ocr, int maxSentences) {
         return JsonObject.of(Map.of("storageKey", storageKey, "ocrRequired", ocr, "maxSentences", maxSentences));
     }

@@ -6,16 +6,11 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Разбор JSON, который присылает сервер. Имена полей собраны здесь, в одном месте:
- * если на сервере они называются иначе, правится только этот класс.
- */
 final class DocumentJson {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private DocumentJson() {}
 
-    /** Ответ GET_DOCUMENT_LIST: массив объектов или объект, внутри которого есть массив. */
     static List<DocumentInfo> parseList(String json) {
         if (json == null || json.isBlank()) return List.of();
         JsonNode root = read(json);
@@ -29,7 +24,8 @@ final class DocumentJson {
             result.add(new DocumentInfo(key,
                     text(item, "originalFilename", "filename", "name"),
                     text(item, "format"),
-                    item.path("sizeBytes").asLong(0)));
+                    item.path("sizeBytes").asLong(0),
+                    text(item, "sha256"), text(item, "status"), text(item, "uploadedAt"), text(item, "documentType")));
         }
         if (result.isEmpty() && array.size() > 0) {
             throw new IllegalArgumentException("В списке документов нет поля storageKey: проверьте формат ответа сервера");
@@ -37,7 +33,6 @@ final class DocumentJson {
         return result;
     }
 
-    /** Контрольная сумма из метаданных скачанного документа; пустая строка, если её там нет. */
     static String sha256(String metadataJson) {
         if (metadataJson == null || metadataJson.isBlank()) return "";
         try {

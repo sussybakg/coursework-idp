@@ -36,7 +36,7 @@ public class Session implements Runnable, AutoCloseable {
 	@Override
 	public void run() {
 		try (ObjectInputStream input = new ObjectInputStream(clientSocket.getInputStream());
-		    ObjectOutputStream output = new ObjectOutputStream(clientSocket.getOutputStream())) {
+			ObjectOutputStream output = new ObjectOutputStream(clientSocket.getOutputStream())) {
 			isRunning = true;
 			while (isRunning) {
 				try {
@@ -51,7 +51,7 @@ public class Session implements Runnable, AutoCloseable {
 						writeObjectToStream(output, new Response(-1, false, "Невалидный запрос", null));
 					}
 				} catch (SocketTimeoutException e) {
-                    log.warn("Превышено время ожидания {}", clientSocket.getRemoteSocketAddress());
+					log.warn("Превышено время ожидания {}", clientSocket.getRemoteSocketAddress());
 					try {
 						writeObjectToStream(output, new Response(-1, false, "Превышено время ожидания", null));
 					} catch (IOException ignored) { }
@@ -71,8 +71,8 @@ public class Session implements Runnable, AutoCloseable {
 		} catch (IOException e) {
 			log.error("Ошибка ввода-вывода при работе с клиентом {}", clientSocket.getRemoteSocketAddress(), e);
 		} finally {
-            log.info("Закрытие соединения с {}", clientSocket.getRemoteSocketAddress());
-            close();
+			log.info("Закрытие соединения с {}", clientSocket.getRemoteSocketAddress());
+			close();
 			sessionListener.onSessionClose(this);
 		}
 	}
@@ -82,7 +82,7 @@ public class Session implements Runnable, AutoCloseable {
 		currentUser = null;
 		isRunning = false;
 		try {
-            clientSocket.close();
+			clientSocket.close();
 		} catch (IOException ignored) {
 		}
 	}

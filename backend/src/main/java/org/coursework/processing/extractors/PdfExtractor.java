@@ -3,7 +3,7 @@ package org.coursework.processing.extractors;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
-import org.coursework.exception.ExtractorException;
+import org.coursework.exception.document.ExtractorException;
 
 public class PdfExtractor implements TextExtractor {
 	@Override

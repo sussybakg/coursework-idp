@@ -6,23 +6,22 @@ import org.coursework.network.protocol.Request;
 
 @Log4j2
 public class ExceptionTranslator {
-
 	public DispatchResult translate(Request request, ServerException e) {
 		if (e.getCause() == null) {
-			log.warn("{}: {}", request.getOperation(), e.getMessage());
+			log.warn("{}: {}", request.operation(), e.getMessage());
 		} else {
-			log.error("{}: {}", request.getOperation(), e.getMessage(), e);
+			log.error("{}: {}", request.operation(), e.getMessage(), e);
 		}
 		return DispatchResult.failure(request, e.getMessage());
 	}
 
 	public DispatchResult translate(Request request, String message) {
-		log.warn("{}: {}", request.getOperation(), message);
+		log.warn("{}: {}", request.operation(), message);
 		return DispatchResult.failure(request, message);
 	}
 
 	public DispatchResult translate(Request request, String message, Exception e) {
-		log.error("{}: {}", request.getOperation(), message, e);
+		log.error("{}: {}", request.operation(), message, e);
 		return DispatchResult.failure(request, message);
 	}
 }

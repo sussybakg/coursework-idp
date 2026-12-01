@@ -11,7 +11,7 @@ final class Sha256 {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);       // SHA-256 есть в любой JVM
+            throw new IllegalStateException(e);
         }
     }
 }

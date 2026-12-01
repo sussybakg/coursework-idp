@@ -44,14 +44,14 @@ final class TextWrapper {
 			}
 			if (end < word.length() && Character.isLowSurrogate(word.charAt(end))) {
 				end++;
-            }
+			}
 			String piece = word.substring(start, end);
 			start = end;
 			if (start < word.length()) {
 				lines.add(piece);
 			} else {
 				current.append(piece);
-            }
+			}
 		}
 	}
 

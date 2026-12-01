@@ -4,14 +4,14 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
-import org.coursework.exception.ExtractorException;
+import org.coursework.exception.document.ExtractorException;
 
 public class DocxExtractor implements TextExtractor {
 	@Override
 	public String extract(byte[] content) {
 		try (InputStream is = new ByteArrayInputStream(content);
-		    XWPFDocument document = new XWPFDocument(is);
-		    XWPFWordExtractor extractor = new XWPFWordExtractor(document)) {
+			XWPFDocument document = new XWPFDocument(is);
+			XWPFWordExtractor extractor = new XWPFWordExtractor(document)) {
 			return extractor.getText();
 		} catch (Exception e) {
 			throw new ExtractorException("Не удалось извлечь текст из файла", e);

@@ -6,7 +6,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
-import org.coursework.exception.BadEnvVariableException;
+import org.coursework.exception.system.BadEnvVariableException;
 
 final class EnvReader {
 	private static final Dotenv DOTENV = Dotenv.configure().ignoreIfMissing().load();

@@ -4,7 +4,7 @@ import java.util.Set;
 import java.util.concurrent.*;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
-import org.coursework.exception.BadRequestException;
+import org.coursework.exception.request.BadRequestException;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.model.enums.document.TextSource;
@@ -18,7 +18,7 @@ public class OcrJobService implements AutoCloseable {
 	private static final long SHUTDOWN_WAIT_SECONDS = 30;
 
 	private final ExecutorService pool = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY),
-	    new ThreadPoolExecutor.AbortPolicy());
+		new ThreadPoolExecutor.AbortPolicy());
 	private final Set<String> running = ConcurrentHashMap.newKeySet();
 	private final DocumentRepository repository;
 	private final DocumentStorage storage;

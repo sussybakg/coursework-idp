@@ -1,6 +1,7 @@
 package org.coursework.model.entity.document;
 
 import static jakarta.persistence.EnumType.STRING;
+import static jakarta.persistence.FetchType.EAGER;
 import static jakarta.persistence.FetchType.LAZY;
 import static jakarta.persistence.GenerationType.SEQUENCE;
 
@@ -11,8 +12,6 @@ import lombok.NonNull;
 import org.coursework.model.entity.user.User;
 import org.coursework.model.enums.document.DocumentFormat;
 import org.coursework.model.enums.document.DocumentStatus;
-import org.coursework.model.enums.document.DocumentType;
-import org.coursework.model.enums.document.TextSource;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -52,25 +51,16 @@ public class Document {
 	@Column(nullable = false)
 	private Instant uploadedAt;
 
-	@Column(columnDefinition = "text")
-	private String documentText;
-
-    @Enumerated(STRING)
-    private TextSource textSource;
-
-	@Enumerated(STRING)
-	private DocumentType docType;
-
-	@Column(columnDefinition = "text")
-	private String summary;
+	@ManyToOne(fetch = EAGER, optional = false)
+	@JoinColumn(name = "type_id")
+	private DocumentTypeEntity docTypeEntity;
 
 	public Document() {
 	}
 
 	public Document(@NonNull User owner, @NonNull String originalFilename, @NonNull DocumentFormat format, long sizeBytes, @NonNull String sha256,
-	    @NonNull String storageKey, @NonNull DocumentStatus status, @NonNull Instant uploadedAt, String documentText, @NonNull DocumentType docType,
-	    String summary) {
-		this.docType = docType;
+		@NonNull String storageKey, @NonNull DocumentStatus status, @NonNull Instant uploadedAt, @NonNull DocumentTypeEntity type) {
+		this.docTypeEntity = type;
 		this.format = format;
 		this.originalFilename = originalFilename;
 		this.owner = owner;
@@ -78,8 +68,6 @@ public class Document {
 		this.sizeBytes = sizeBytes;
 		this.status = status;
 		this.storageKey = storageKey;
-		this.summary = summary;
 		this.uploadedAt = uploadedAt;
-		this.documentText = documentText;
 	}
 }

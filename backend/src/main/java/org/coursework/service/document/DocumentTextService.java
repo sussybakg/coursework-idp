@@ -1,8 +1,9 @@
 package org.coursework.service.document;
 
+import java.util.Optional;
 import lombok.NonNull;
-import org.coursework.exception.BadRequestException;
-import org.coursework.model.dto.document.DocumentTextDTO;
+import org.coursework.exception.request.BadRequestException;
+import org.coursework.model.dto.analysis.DocumentTextDTO;
 import org.coursework.model.dto.user.Principal;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentStatus;
@@ -18,7 +19,7 @@ public class DocumentTextService {
 	private final TextExtractorRegistry extractors;
 
 	public DocumentTextService(@NonNull DocumentService documents, @NonNull DocumentRepository repository, @NonNull DocumentStorage storage,
-	    @NonNull TextExtractorRegistry extractors) {
+		@NonNull TextExtractorRegistry extractors) {
 		this.documents = documents;
 		this.repository = repository;
 		this.storage = storage;
@@ -27,18 +28,17 @@ public class DocumentTextService {
 
 	public DocumentTextDTO extractText(String storageKey, Principal principal, boolean ocrRequired) {
 		Document document = documents.findByStorageKey(storageKey, principal);
-		String cached = document.getDocumentText();
-		boolean hasText = cached != null && !cached.isBlank();
+		Optional<DocumentTextDTO> stored = repository.findText(storageKey).filter(t -> !t.text().isBlank());
 
 		if (ocrRequired) {
 			if (document.getStatus() == DocumentStatus.PROCESSING)
 				throw new BadRequestException("Идёт распознавание, подождите");
-			if (document.getTextSource() != TextSource.OCR || !hasText)
+			if (stored.isEmpty() || stored.get().source() != TextSource.OCR)
 				throw new BadRequestException("OCR ещё не выполнен: сначала запустите распознавание");
-			return new DocumentTextDTO(cached, TextSource.OCR);
+			return stored.get();
 		}
-		if (hasText)
-			return new DocumentTextDTO(cached, document.getTextSource());
+		if (stored.isPresent())
+			return stored.get();
 
 		String text = extractors.forFormat(document.getFormat()).extract(storage.read(storageKey));
 		repository.updateDocumentText(storageKey, text, TextSource.LAYER);

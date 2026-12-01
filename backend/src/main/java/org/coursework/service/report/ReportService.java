@@ -8,22 +8,22 @@ import java.util.List;
 import java.util.Locale;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
-import org.coursework.exception.ReportNotFoundException;
-import org.coursework.exception.StorageException;
+import org.coursework.exception.document.StorageException;
+import org.coursework.exception.report.ReportNotFoundException;
 import org.coursework.mapper.report.ReportMapper;
-import org.coursework.model.dto.document.DocumentAnalysis;
+import org.coursework.model.dto.analysis.DocumentAnalysis;
 import org.coursework.model.dto.report.NewReport;
 import org.coursework.model.dto.report.ReportContent;
-import org.coursework.model.dto.report.ReportData;
 import org.coursework.model.dto.report.ReportDTO;
+import org.coursework.model.dto.report.ReportData;
 import org.coursework.model.dto.user.Principal;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.entity.document.Report;
 import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.model.enums.document.DocumentType;
 import org.coursework.model.enums.document.TextSource;
-import org.coursework.processing.analysis.ExtractedField;
-import org.coursework.processing.analysis.FieldType;
+import org.coursework.processing.analysis.fields.ExtractedField;
+import org.coursework.processing.analysis.fields.FieldType;
 import org.coursework.report.ReportPdfRenderer;
 import org.coursework.repository.report.ReportRepository;
 import org.coursework.service.document.DocumentAnalysisService;
@@ -34,7 +34,7 @@ public class ReportService {
 	private static final int SUMMARY_SENTENCES = 10;
 	private static final int MAX_TEXT_CHARS = 300_000;
 	private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.forLanguageTag("ru")).withZone(ZoneId
-	    .systemDefault());
+		.systemDefault());
 
 	private final ReportRepository repository;
 	private final DocumentStorage storage;
@@ -43,7 +43,7 @@ public class ReportService {
 	private final ReportMapper mapper;
 
 	public ReportService(@NonNull ReportRepository repository, @NonNull DocumentStorage storage, @NonNull DocumentAnalysisService analysisService,
-	    @NonNull ReportPdfRenderer renderer, @NonNull ReportMapper mapper) {
+		@NonNull ReportPdfRenderer renderer, @NonNull ReportMapper mapper) {
 		this.repository = repository;
 		this.storage = storage;
 		this.analysisService = analysisService;
@@ -88,8 +88,6 @@ public class ReportService {
 		}
 	}
 
-	// ----- сборка данных для PDF -----
-
 	private ReportData buildData(DocumentAnalysis a, Principal principal) {
 		Document d = a.document();
 		String text = a.text().text() == null ? "" : a.text().text();
@@ -109,7 +107,7 @@ public class ReportService {
 		String classification = typeName(a.classification().type()) + " (уверенность " + Math.round(a.classification().confidence() * 100) + "%)";
 
 		return new ReportData("Отчёт по документу: " + d.getOriginalFilename(), DATE_TIME.format(Instant.now()), principal.username(), properties,
-		    classification, a.summary(), fields, sourceName(a.text().source()), text, truncated);
+			classification, a.summary(), fields, sourceName(a.text().source()), text, truncated);
 	}
 
 	private static String fieldTypeName(ExtractedField f) {

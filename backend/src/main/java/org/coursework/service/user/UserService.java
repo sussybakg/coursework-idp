@@ -1,8 +1,10 @@
 package org.coursework.service.user;
 
+import java.util.List;
 import java.util.Optional;
 import lombok.NonNull;
 import org.coursework.model.dto.user.Principal;
+import org.coursework.model.dto.user.UserDTO;
 import org.coursework.model.entity.user.User;
 import org.coursework.model.enums.user.Role;
 import org.coursework.repository.user.UserRepository;
@@ -17,7 +19,20 @@ public class UserService {
 	}
 
 	public User save(String username, String password) {
-		return userRepository.save(new User(username, PasswordEncoder.encode(password), Role.USER));
+		return save(username, password, Role.USER);
+	}
+
+	public User save(String username, String password, Role role) {
+		return userRepository.create(username, PasswordEncoder.encode(password), role);
+	}
+
+	public List<UserDTO> findAll() {
+		return userRepository.findAll().stream().map(UserDTO::from).toList();
+	}
+
+	public UserDTO update(String username, String newUsername, Role role, String password) {
+		String hash = password == null ? null : PasswordEncoder.encode(password);
+		return UserDTO.from(userRepository.update(username, newUsername, role, hash));
 	}
 
 	public Optional<Principal> authenticate(String username, String password) {

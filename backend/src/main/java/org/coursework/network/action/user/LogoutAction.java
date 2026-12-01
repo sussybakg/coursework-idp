@@ -1,7 +1,7 @@
 package org.coursework.network.action.user;
 
 import lombok.extern.log4j.Log4j2;
-import org.coursework.exception.UserNotLoggedInException;
+import org.coursework.exception.access.UserNotLoggedInException;
 import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;

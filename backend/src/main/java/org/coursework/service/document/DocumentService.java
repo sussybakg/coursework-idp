@@ -3,7 +3,11 @@ package org.coursework.service.document;
 import java.util.List;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
-import org.coursework.exception.*;
+import org.coursework.exception.access.NoPermissionException;
+import org.coursework.exception.access.NotAuthorizedException;
+import org.coursework.exception.document.DocumentNotFoundException;
+import org.coursework.exception.document.StorageException;
+import org.coursework.exception.request.BadRequestException;
 import org.coursework.mapper.document.DocumentMapper;
 import org.coursework.model.dto.document.DocumentContent;
 import org.coursework.model.dto.document.DocumentDTO;
@@ -24,7 +28,7 @@ public class DocumentService {
 	private final OcrJobService ocrJobService;
 
 	public DocumentService(@NonNull DocumentRepository repository, @NonNull DocumentStorage storage, @NonNull DocumentMapper mapper,
-	    @NonNull OcrJobService ocrJobService) {
+		@NonNull OcrJobService ocrJobService) {
 		this.repository = repository;
 		this.storage = storage;
 		this.mapper = mapper;
@@ -33,7 +37,7 @@ public class DocumentService {
 
 	public DocumentDTO upload(Principal principal, String originalFilename, String sha256, DocumentFormat format, byte[] content) {
 		String storageKey = storage.save(content);
-		NewDocument data = new NewDocument(principal.id(), originalFilename, format, content.length, sha256, storageKey, null);
+		NewDocument data = new NewDocument(principal.id(), originalFilename, format, content.length, sha256, storageKey);
 		try {
 			return mapper.toDto(repository.upload(data));
 		} catch (RuntimeException e) {
@@ -63,7 +67,6 @@ public class DocumentService {
 		return documents.stream().map(mapper::toDto).toList();
 	}
 
-	/** Документ, к которому у пользователя есть доступ. */
 	public Document findByStorageKey(String storageKey, Principal principal) {
 		Document document = repository.findByStorageKey(storageKey).orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
 		if (!hasAccess(document, principal))
@@ -78,7 +81,7 @@ public class DocumentService {
 
 	public DocumentStatus getDocumentStatus(String storageKey, Principal principal) {
 		return (isAdmin(principal) ? repository.getDocumentStatus(storageKey) : repository.getDocumentStatus(storageKey, principal.id()))
-		    .orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
+			.orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
 	}
 
 	public void startOcr(String storageKey, Principal principal) {

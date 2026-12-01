@@ -2,26 +2,34 @@ package org.coursework.repository.document;
 
 import java.util.List;
 import java.util.Optional;
+import org.coursework.model.dto.analysis.DocumentTextDTO;
 import org.coursework.model.dto.document.NewDocument;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.model.enums.document.DocumentType;
 import org.coursework.model.enums.document.TextSource;
+import org.coursework.processing.analysis.fields.ExtractedField;
 
 public interface DocumentRepository {
 	Document upload(NewDocument document);
 
 	void updateDocumentText(String storageKey, String documentText, TextSource source);
 
-    void updateDocumentType(String storageKey, DocumentType documentType);
+	Optional<DocumentTextDTO> findText(String storageKey);
 
-    void updateStatus(String storageKey, DocumentStatus documentStatus);
+	Optional<List<ExtractedField>> findFields(String storageKey);
+
+	void saveFields(String storageKey, String basedOnText, List<ExtractedField> fields);
+
+	void updateDocumentType(String storageKey, DocumentType documentType);
+
+	void updateStatus(String storageKey, DocumentStatus documentStatus);
 
 	boolean deleteByStorageKey(String storageKey, long ownerId);
 
 	boolean deleteByStorageKey(String storageKey);
 
-    List<String> findAllStorageKeys();
+	List<String> findAllStorageKeys();
 
 	List<Document> findAll();
 
@@ -33,9 +41,9 @@ public interface DocumentRepository {
 
 	List<Document> findDuplicates(long ownerId);
 
-    Optional<DocumentStatus> getDocumentStatus(String storageKey);
+	Optional<DocumentStatus> getDocumentStatus(String storageKey);
 
-    Optional<DocumentStatus> getDocumentStatus(String storageKey, long ownerId);
+	Optional<DocumentStatus> getDocumentStatus(String storageKey, long ownerId);
 
 	void resetInterruptedProcessing();
 }

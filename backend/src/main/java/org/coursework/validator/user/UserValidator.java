@@ -2,7 +2,7 @@ package org.coursework.validator.user;
 
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
-import org.coursework.exception.ValidationException;
+import org.coursework.exception.request.ValidationException;
 import org.coursework.model.dto.user.UserCredentials;
 
 public class UserValidator {
@@ -15,16 +15,16 @@ public class UserValidator {
 	public void validate(UserCredentials c) {
 		if (c == null)
 			throw new ValidationException("Пустой запрос");
-		validateUsername(c.getUsername());
-		validatePassword(c.getPassword());
+		validateUsername(c.username());
+		validatePassword(c.password());
 	}
 
-    public void validateLogin(UserCredentials c) {
-        if (c == null)
-            throw new ValidationException("Пустой запрос");
-        validateUsernameLight(c.getUsername());
-        validatePasswordLight(c.getPassword());
-    }
+	public void validateLogin(UserCredentials c) {
+		if (c == null)
+			throw new ValidationException("Пустой запрос");
+		validateUsernameLight(c.username());
+		validatePasswordLight(c.password());
+	}
 
 	public void validateUsername(String username) {
 		if (username == null)
@@ -35,12 +35,12 @@ public class UserValidator {
 			throw new ValidationException("Логин может содержать только латиницу, цифры и символы _ . -");
 	}
 
-    public void validateUsernameLight(String username) {
-        if (username == null)
-            throw new ValidationException("Логин не указан");
-        if (username.length() > USERNAME_MAX)
-            throw new ValidationException("Длина логина до " + USERNAME_MAX + " символов");
-    }
+	public void validateUsernameLight(String username) {
+		if (username == null)
+			throw new ValidationException("Логин не указан");
+		if (username.length() > USERNAME_MAX)
+			throw new ValidationException("Длина логина до " + USERNAME_MAX + " символов");
+	}
 
 	public void validatePassword(String password) {
 		if (password == null)
@@ -53,10 +53,10 @@ public class UserValidator {
 			throw new ValidationException("Пароль слишком длинный");
 	}
 
-    public void validatePasswordLight(String password) {
-        if (password == null)
-            throw new ValidationException("Пароль не указан");
-        if (password.length() > PASSWORD_MAX)
-            throw new ValidationException("Длина пароля до " + PASSWORD_MAX + " символов");
-    }
+	public void validatePasswordLight(String password) {
+		if (password == null)
+			throw new ValidationException("Пароль не указан");
+		if (password.length() > PASSWORD_MAX)
+			throw new ValidationException("Длина пароля до " + PASSWORD_MAX + " символов");
+	}
 }

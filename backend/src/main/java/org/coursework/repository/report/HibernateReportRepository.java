@@ -3,9 +3,9 @@ package org.coursework.repository.report;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import org.coursework.exception.NullParametersException;
-import org.coursework.exception.RepositoryException;
 import org.coursework.exception.ServerException;
+import org.coursework.exception.request.NullParametersException;
+import org.coursework.exception.system.RepositoryException;
 import org.coursework.model.dto.report.NewReport;
 import org.coursework.model.entity.document.Report;
 import org.coursework.model.entity.user.User;
@@ -44,8 +44,8 @@ public class HibernateReportRepository implements ReportRepository {
 	public List<Report> findAll(long ownerId) {
 		try {
 			return sessionFactory.fromTransaction(session -> session
-			    .createSelectionQuery("from Report r where r.owner.id = :ownerId order by r.createdAt desc", Report.class).setParameter("ownerId", ownerId)
-			    .list());
+				.createSelectionQuery("from Report r where r.owner.id = :ownerId order by r.createdAt desc", Report.class).setParameter("ownerId", ownerId)
+				.list());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения списка отчётов", e);
 		}
@@ -55,8 +55,8 @@ public class HibernateReportRepository implements ReportRepository {
 	public Optional<Report> findById(long id, long ownerId) {
 		try {
 			return sessionFactory.fromTransaction(session -> session
-			    .createSelectionQuery("from Report r where r.id = :id and r.owner.id = :ownerId", Report.class).setParameter("id", id)
-			    .setParameter("ownerId", ownerId).uniqueResultOptional());
+				.createSelectionQuery("from Report r where r.id = :id and r.owner.id = :ownerId", Report.class).setParameter("id", id)
+				.setParameter("ownerId", ownerId).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения отчёта", e);
 		}
@@ -67,8 +67,8 @@ public class HibernateReportRepository implements ReportRepository {
 		try {
 			return sessionFactory.fromTransaction(session -> {
 				Optional<Report> report = session
-				    .createSelectionQuery("from Report r where r.id = :id and r.owner.id = :ownerId", Report.class).setParameter("id", id)
-				    .setParameter("ownerId", ownerId).uniqueResultOptional();
+					.createSelectionQuery("from Report r where r.id = :id and r.owner.id = :ownerId", Report.class).setParameter("id", id)
+					.setParameter("ownerId", ownerId).uniqueResultOptional();
 				report.ifPresent(session::remove);
 				return report.map(Report::getStorageKey);
 			});

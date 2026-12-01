@@ -1,5 +1,7 @@
 package org.coursework.model.entity.user;
 
+import static jakarta.persistence.FetchType.EAGER;
+
 import jakarta.persistence.*;
 import lombok.*;
 import org.coursework.model.enums.user.Role;
@@ -20,15 +22,30 @@ public class User {
 	@Column(nullable = false)
 	private String hashedPassword;
 
-	@Enumerated(EnumType.STRING)
-	@Setter
-	@Column(nullable = false)
-	private Role role;
+	@ManyToOne(fetch = EAGER, optional = false)
+	@JoinColumn(name = "role_id")
+	private RoleEntity roleEntity;
 
 	@Builder
-	public User(@NonNull String username, @NonNull String hashedPassword, @NonNull Role role) {
+	public User(@NonNull String username, @NonNull String hashedPassword, @NonNull RoleEntity roleEntity) {
 		this.username = username;
 		this.hashedPassword = hashedPassword;
-		this.role = role;
+		this.roleEntity = roleEntity;
+	}
+
+	public void changeRole(@NonNull RoleEntity roleEntity) {
+		this.roleEntity = roleEntity;
+	}
+
+	public void rename(@NonNull String username) {
+		this.username = username;
+	}
+
+	public void changePassword(@NonNull String hashedPassword) {
+		this.hashedPassword = hashedPassword;
+	}
+
+	public Role getRole() {
+		return Role.valueOf(roleEntity.getCode());
 	}
 }

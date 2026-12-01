@@ -28,7 +28,7 @@ public class UploadDocumentAction implements Action {
 	@Override
 	public DispatchResult execute(Request request, RequestContext context) {
 		DocumentMetadata metadata = mapper.readMetadata(request);
-		byte[] content = request.getPayload();
+		byte[] content = request.payload();
 		validator.validate(metadata, content);
 		DocumentDTO document = service.upload(context.principal(), metadata.filename(), metadata.sha256(), metadata.format(), content);
 		log.info("Загружен документ с storageKey = {}", document.storageKey());

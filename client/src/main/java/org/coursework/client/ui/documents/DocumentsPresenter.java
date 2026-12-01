@@ -12,24 +12,20 @@ import org.coursework.client.document.DocumentInfo;
 import org.coursework.client.document.DocumentStatus;
 import org.coursework.client.document.DownloadResult;
 import org.coursework.client.document.StatusResult;
-import org.coursework.client.document.TableData;
-import org.coursework.client.document.TableParser;
-import org.coursework.client.ui.BackgroundExecutor;
-import org.coursework.client.ui.Navigator;
-import org.coursework.client.ui.NetworkCall;
-import org.coursework.client.ui.Scheduler;
+import org.coursework.client.table.TableData;
+import org.coursework.client.table.TableParser;
+import org.coursework.client.ui.async.BackgroundExecutor;
+import org.coursework.client.ui.async.NetworkCall;
+import org.coursework.client.ui.async.Scheduler;
+import org.coursework.client.ui.navigation.Navigator;
 import org.coursework.client.user.OperationResult;
 
-/** Логика вкладки «Документы». */
 public class DocumentsPresenter {
-
-    /** Вызов серверной операции анализа для выбранного документа. */
     @FunctionalInterface
     private interface Analysis {
         OperationResult run(String storageKey, boolean ocr);
     }
 
-    /** Чем закончилась подготовка к OCR: текст уже есть, распознавание идёт или не удалось запустить. */
     private enum OcrKind { READY, RUNNING, FAILED }
 
     private record OcrOutcome(OcrKind kind, String message) {
@@ -46,12 +42,10 @@ public class DocumentsPresenter {
     private final Scheduler scheduler;
     private final NetworkCall call;
 
-    /** Документы, для которых текст OCR уже получен в этой сессии: повторный OCR им не нужен. */
     private final Set<String> ocrReady = new HashSet<>();
-    /** Номер последнего запуска OCR: опрос с устаревшим номером прекращается (выбран другой документ, документ удалён). */
+
     private int ocrGeneration;
 
-    /** В таблице результата сейчас список отчётов: только тогда «Скачать отчёт» знает, что первый столбец — номер отчёта. */
     private boolean reportsListShown;
 
     public DocumentsPresenter(DocumentsView view, DocumentApi documentApi, BackgroundExecutor executor,
@@ -106,7 +100,6 @@ public class DocumentsPresenter {
                 () -> view.showError(SELECT_FIRST));
     }
 
-    /** Выполняется в фоновом потоке: запрос к серверу и запись файла. */
     private DownloadResult downloadTo(DocumentInfo document, Path target) {
         DownloadResult result = documentApi.download(document.storageKey());
         if (!result.success()) return result;
@@ -136,7 +129,6 @@ public class DocumentsPresenter {
         }, () -> view.showError(SELECT_FIRST));
     }
 
-    /** Классификация и извлечение полей отличаются только вызовом API и заголовком таблицы. */
     private void analyze(Analysis operation, String title, String valueColumn) {
         view.selected().ifPresentOrElse(document -> {
             boolean ocr = ocrFor(document);
@@ -203,9 +195,6 @@ public class DocumentsPresenter {
         });
     }
 
-    // ----- отчёты -----
-
-    /** Файл выбирается сразу при нажатии; если нужен OCR, отчёт создаётся после распознавания. */
     private void createReport() {
         view.selected().ifPresentOrElse(document -> {
             boolean ocr = ocrFor(document);
@@ -218,7 +207,6 @@ public class DocumentsPresenter {
         }, () -> view.showError(SELECT_FIRST));
     }
 
-    /** Выполняется в фоновом потоке: создать отчёт на сервере, скачать PDF и записать в выбранный файл. */
     private OperationResult createAndSaveReport(DocumentInfo document, boolean ocr, Path target) {
         OperationResult created = documentApi.createReport(document.storageKey(), ocr);
         if (!created.success()) return created;
@@ -277,7 +265,6 @@ public class DocumentsPresenter {
         }, () -> view.showError("Выберите отчёт в таблице"));
     }
 
-    /** «Отчёт_договор.pdf» для документа «договор.docx». */
     private static String reportFileName(DocumentInfo document) {
         String name = suggestedName(document);
         int dot = name.lastIndexOf('.');
@@ -285,20 +272,13 @@ public class DocumentsPresenter {
         return "Отчёт_" + base + ".pdf";
     }
 
-    // ----- фоновое распознавание -----
-
-    /**
-     * Выполняет action, когда у документа есть нужный текст. Без OCR это сразу. С OCR: если текст
-     * распознавания уже есть, тоже сразу; иначе запускается распознавание, статус опрашивается,
-     * и action выполняется после его завершения.
-     */
     private void withOcrText(DocumentInfo document, boolean ocr, Runnable action) {
         if (!ocr || ocrReady.contains(document.storageKey())) {
             action.run();
             return;
         }
         int generation = ++ocrGeneration;
-        view.setWaiting(false);                       // индикатор прошлого ожидания не должен остаться
+        view.setWaiting(false);
         call.run(() -> startOrJoinOcr(document.storageKey()), outcome -> {
             switch (outcome.kind()) {
                 case READY -> {
@@ -311,13 +291,12 @@ public class DocumentsPresenter {
         });
     }
 
-    /** Выполняется в фоновом потоке: смотрит состояние и при необходимости запускает распознавание. */
     private OcrOutcome startOrJoinOcr(String storageKey) {
         StatusResult status = documentApi.status(storageKey);
         if (!status.success()) return OcrOutcome.failed(status.message());
         DocumentStatus state = status.status();
         if (state.hasOcrText()) return OcrOutcome.of(OcrKind.READY);
-        if (state.isProcessing()) return OcrOutcome.of(OcrKind.RUNNING);   // уже идёт, например после перезахода
+        if (state.isProcessing()) return OcrOutcome.of(OcrKind.RUNNING);
         OperationResult start = documentApi.startOcr(storageKey);
         return start.success() ? OcrOutcome.of(OcrKind.RUNNING) : OcrOutcome.failed(start.message());
     }
@@ -361,19 +340,14 @@ public class DocumentsPresenter {
         view.setWaiting(false);
     }
 
-    // ----- вспомогательное -----
-
-    /** OCR возможен только для PDF, даже если флажок остался отмеченным от прошлого документа. */
     private boolean ocrFor(DocumentInfo document) {
         return view.ocrRequired() && document.isPdf();
     }
 
-    /** Пустой результат у PDF без OCR чаще всего значит скан без текстового слоя. */
     private static String ocrHint(DocumentInfo document, boolean ocr) {
         return document.isPdf() && !ocr ? ". Если это скан, включите «Распознавать через OCR»" : "";
     }
 
-    /** Имя файла из списка не считается путём: берём только последнюю часть. */
     private static String suggestedName(DocumentInfo document) {
         String name = document.filename().isEmpty() ? "document" : document.filename();
         return Path.of(name).getFileName().toString();

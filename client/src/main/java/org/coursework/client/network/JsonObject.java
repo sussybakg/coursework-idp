@@ -3,7 +3,6 @@ package org.coursework.client.network;
 import java.util.Map;
 import java.util.StringJoiner;
 
-/** Собирает плоский JSON-объект из строк, чисел и логических значений. Нужен, чтобы кавычки и слеши в пароле не ломали запрос. */
 public final class JsonObject {
     private JsonObject() {}
 
@@ -13,7 +12,6 @@ public final class JsonObject {
         return json.toString();
     }
 
-    /** Логические значения и числа пишутся как есть, всё остальное - строкой в кавычках. */
     private static String render(Object value) {
         if (value instanceof Boolean || value instanceof Number) return value.toString();
         return quote(String.valueOf(value));

@@ -3,14 +3,12 @@ package org.coursework.client.document;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Строка списка документов. storageKey нужен для всех операций с документом, пользователю его не показываем. */
-public record DocumentInfo(String storageKey, String filename, String format, long sizeBytes) {
-
+public record DocumentInfo(String storageKey, String filename, String format, long sizeBytes, String sha256, String status, String uploadedAt,
+                           String documentType) {
     public boolean isPdf() {
         return "PDF".equalsIgnoreCase(format);
     }
 
-    /** Размер для человека: «512 Б», «48 КБ», «3,2 МБ». */
     public String sizeText() {
         if (sizeBytes <= 0) return "";
         if (sizeBytes < 1024) return sizeBytes + " Б";

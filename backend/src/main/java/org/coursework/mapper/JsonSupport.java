@@ -1,6 +1,6 @@
 package org.coursework.mapper;
 
-import org.coursework.exception.BadRequestException;
+import org.coursework.exception.request.BadRequestException;
 import org.coursework.network.protocol.Request;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -10,7 +10,7 @@ public class JsonSupport {
 	private final ObjectMapper mapper = new ObjectMapper();
 
 	public JsonNode readObject(Request request) {
-		String data = request.getData();
+		String data = request.data();
 		if (data == null || data.isBlank()) {
 			throw new BadRequestException("Пустое тело запроса");
 		}
@@ -33,6 +33,15 @@ public class JsonSupport {
 		return node.asString();
 	}
 
+	public String optionalString(JsonNode object, String field) {
+		JsonNode node = object.get(field);
+		if (node == null || node.isNull()) {
+			return null;
+		}
+		String value = node.asString();
+		return value.isBlank() ? null : value;
+	}
+
 	public boolean requireBoolean(JsonNode object, String field) {
 		JsonNode node = object.get(field);
 		if (node == null || !node.isBoolean()) {
@@ -47,6 +56,28 @@ public class JsonSupport {
 			throw new BadRequestException("Не указано числовое поле " + field);
 		}
 		return node.asLong();
+	}
+
+	public String peek(Request request, String... fields) {
+		String data = request.data();
+		if (data == null || data.isBlank()) {
+			return null;
+		}
+		try {
+			JsonNode node = mapper.readTree(data);
+			if (node == null || !node.isObject()) {
+				return null;
+			}
+			for (String field : fields) {
+				JsonNode value = node.get(field);
+				if (value != null && !value.isNull() && !value.isContainer()) {
+					return value.asString();
+				}
+			}
+			return null;
+		} catch (RuntimeException e) {
+			return null;
+		}
 	}
 
 	public String write(Object value) {

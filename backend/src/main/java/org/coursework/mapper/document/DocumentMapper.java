@@ -3,19 +3,24 @@ package org.coursework.mapper.document;
 import java.util.List;
 import java.util.Optional;
 import lombok.NonNull;
-import org.coursework.exception.FormatNotSetException;
+import org.coursework.exception.document.FormatNotSetException;
 import org.coursework.mapper.JsonSupport;
-import org.coursework.model.dto.document.*;
+import org.coursework.model.dto.analysis.DocumentSummaryDTO;
+import org.coursework.model.dto.analysis.DocumentTextDTO;
+import org.coursework.model.dto.document.DocumentDTO;
+import org.coursework.model.dto.document.DocumentMetadata;
+import org.coursework.model.dto.document.DocumentStatusDTO;
+import org.coursework.model.dto.request.StorageKeyDTO;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentFormat;
 import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.network.protocol.Request;
-import org.coursework.processing.analysis.Classification;
-import org.coursework.processing.analysis.ExtractedField;
+import org.coursework.processing.analysis.classification.Classification;
+import org.coursework.processing.analysis.fields.ExtractedField;
 import tools.jackson.databind.JsonNode;
 
 public class DocumentMapper {
-	private static final int DEFAULT_MAX_SENTENCES = 5;
+	private static final int DEFAULT_MAX_SENTENCES = 8;
 
 	private final JsonSupport json;
 
@@ -52,7 +57,7 @@ public class DocumentMapper {
 
 	public DocumentDTO toDto(Document document) {
 		return new DocumentDTO(document.getOriginalFilename(), document.getFormat(), document.getSizeBytes(), document.getSha256(),
-		    document.getStorageKey(), document.getStatus());
+			document.getStorageKey(), document.getStatus(), document.getUploadedAt().toString(), document.getDocTypeEntity().getTitle());
 	}
 
 	public String documentToJson(DocumentDTO documentDTO) {
