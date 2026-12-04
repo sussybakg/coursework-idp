@@ -32,8 +32,9 @@ public class HibernateAuditRepository implements AuditRepository {
 	public List<AuditLogDTO> findRecent(int limit) {
 		try {
 			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("from AuditLog a order by a.id desc", AuditLog.class)
-				.setMaxResults(limit).list().stream().map(a -> new AuditLogDTO(a.getId(), a.getUsername(), a.getOperation(), a.getTarget(), a.isSuccess(),
-					a.getMessage(), a.getCreatedAt().toString())).toList());
+			    .setMaxResults(limit).list().stream().map(a -> new AuditLogDTO(a.getId(), a.getUsername(), a.getOperation(), a.getTarget(), a.isSuccess(), a
+			        .getMessage(), a.getCreatedAt().toString()))
+			    .toList());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка чтения журнала аудита", e);
 		}

@@ -45,7 +45,7 @@ public class StageNavigator implements Navigator {
     public void showMain(String username, java.util.Set<String> permissions) {
         javafx.scene.Parent documents = null;
         if (permissions.contains("DOCUMENT_READ")) {
-            DocumentsView documentsView = new DocumentsView();
+            DocumentsView documentsView = new DocumentsView(permissions);
             new DocumentsPresenter(documentsView, documentApi, executor, scheduler, this);
             documents = documentsView.root();
         }

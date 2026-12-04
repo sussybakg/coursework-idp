@@ -36,7 +36,7 @@ public class HibernateUserRepository implements UserRepository {
 		}
 		try {
 			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("from User where username = :username", User.class)
-				.setParameter("username", username).uniqueResultOptional());
+			    .setParameter("username", username).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка поиска пользователя", e);
 		}
@@ -68,33 +68,15 @@ public class HibernateUserRepository implements UserRepository {
 		}
 	}
 
-	private static RoleEntity findRole(Session session, Role role) {
-		return session.createSelectionQuery("from RoleEntity r where r.code = :code", RoleEntity.class).setParameter("code", role.name())
-			.uniqueResultOptional().orElseThrow(() -> new RepositoryException("Роль не найдена в справочнике: " + role));
-	}
-
 	@Override
 	public User deleteByUsername(String username) {
-		if (username == null || username.isBlank()) {
-			throw new NullParametersException("Username не может быть null или пустым");
-		}
+		String validated = requireUsername(username);
 		try {
 			return sessionFactory.fromTransaction(session -> {
-				session.createSelectionQuery("from SystemLock l where l.id = :id", SystemLock.class).setParameter("id", 1L)
-					.setLockMode(LockModeType.PESSIMISTIC_WRITE).getSingleResult();
-
-				User user = session.createSelectionQuery("from User where username = :username", User.class).setParameter("username", username)
-					.uniqueResultOptional().orElseThrow(() -> new UserNotFoundException("Не найден пользователь с username = " + username));
-
+				User user = findUserWithLock(session, validated);
 				if (user.getRole() == Role.ADMIN) {
-					Long adminCount = session.createSelectionQuery("SELECT COUNT(u) FROM User u WHERE u.roleEntity.code = :role", Long.class)
-						.setParameter("role", Role.ADMIN.name()).getSingleResult();
-
-					if (adminCount <= 1) {
-						throw new LastAdminException("Нельзя удалить последнего администратора системы");
-					}
+					checkNotLastAdmin(session, "Нельзя удалить последнего администратора системы");
 				}
-
 				session.remove(user);
 				return user;
 			});
@@ -116,22 +98,13 @@ public class HibernateUserRepository implements UserRepository {
 
 	@Override
 	public User update(String username, String newUsername, Role role, String hashedPassword) {
-		if (username == null || username.isBlank()) {
-			throw new NullParametersException("Username не может быть null или пустым");
-		}
+		String validated = requireUsername(username);
 		try {
 			return sessionFactory.fromTransaction(session -> {
-				session.createSelectionQuery("from SystemLock l where l.id = :id", SystemLock.class).setParameter("id", 1L)
-					.setLockMode(LockModeType.PESSIMISTIC_WRITE).getSingleResult();
-				User user = session.createSelectionQuery("from User where username = :username", User.class).setParameter("username", username)
-					.uniqueResultOptional().orElseThrow(() -> new UserNotFoundException("Не найден пользователь с username = " + username));
+				User user = findUserWithLock(session, validated);
 				if (role != null && role != user.getRole()) {
 					if (user.getRole() == Role.ADMIN) {
-						Long adminCount = session.createSelectionQuery("SELECT COUNT(u) FROM User u WHERE u.roleEntity.code = :role", Long.class)
-							.setParameter("role", Role.ADMIN.name()).getSingleResult();
-						if (adminCount <= 1) {
-							throw new LastAdminException("Нельзя снять роль администратора с последнего администратора системы");
-						}
+						checkNotLastAdmin(session, "Нельзя снять роль администратора с последнего администратора системы");
 					}
 					user.changeRole(findRole(session, role));
 				}
@@ -171,5 +144,33 @@ public class HibernateUserRepository implements UserRepository {
 				session.persist(new User(defaultUsername, PasswordEncoder.encode(defaultPassword), findRole(session, Role.ADMIN)));
 			}
 		});
+	}
+
+	private static RoleEntity findRole(Session session, Role role) {
+		return session.createSelectionQuery("from RoleEntity r where r.code = :code", RoleEntity.class).setParameter("code", role.name()).uniqueResultOptional()
+		    .orElseThrow(() -> new RepositoryException("Роль не найдена в справочнике: " + role));
+	}
+
+	private User findUserWithLock(Session session, String username) {
+		session.createSelectionQuery("from SystemLock l where l.id = :id", SystemLock.class).setParameter("id", 1L).setLockMode(LockModeType.PESSIMISTIC_WRITE)
+		    .getSingleResult();
+
+		return session.createSelectionQuery("from User where username = :username", User.class).setParameter("username", username).uniqueResultOptional()
+		    .orElseThrow(() -> new UserNotFoundException("Не найден пользователь с username = " + username));
+	}
+
+	private static String requireUsername(String username) {
+		if (username == null || username.isBlank()) {
+			throw new NullParametersException("Username не может быть null или пустым");
+		}
+		return username;
+	}
+
+	private static void checkNotLastAdmin(Session session, String message) {
+		Long adminCount = session.createSelectionQuery("SELECT COUNT(u) FROM User u WHERE u.roleEntity.code = :role", Long.class)
+		    .setParameter("role", Role.ADMIN.name()).getSingleResult();
+		if (adminCount <= 1) {
+			throw new LastAdminException(message);
+		}
 	}
 }

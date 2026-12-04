@@ -59,7 +59,7 @@ public class Document {
 	}
 
 	public Document(@NonNull User owner, @NonNull String originalFilename, @NonNull DocumentFormat format, long sizeBytes, @NonNull String sha256,
-		@NonNull String storageKey, @NonNull DocumentStatus status, @NonNull Instant uploadedAt, @NonNull DocumentTypeEntity type) {
+	    @NonNull String storageKey, @NonNull DocumentStatus status, @NonNull Instant uploadedAt, @NonNull DocumentTypeEntity type) {
 		this.docTypeEntity = type;
 		this.format = format;
 		this.originalFilename = originalFilename;

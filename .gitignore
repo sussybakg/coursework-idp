@@ -1,0 +1,39 @@
+# ---- Build / Maven ----
+backend/target/
+**/target/
+*.class
+*.tmp
+*.swp
+
+# ---- IDE ----
+.idea/
+**/.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+.apt_generated
+.springBeans
+.sts4-cache
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+
+# ---- Runtime ----
+.env
+logs/
+**/logs/
+uploads/
+**/uploads/
+reports/
+**/reports/
+*.log
+
+# ---- OS ----
+.DS_Store
+Thumbs.db

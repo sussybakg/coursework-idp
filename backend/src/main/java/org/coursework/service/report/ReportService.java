@@ -33,8 +33,8 @@ import org.coursework.storage.DocumentStorage;
 public class ReportService {
 	private static final int SUMMARY_SENTENCES = 10;
 	private static final int MAX_TEXT_CHARS = 300_000;
-	private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.forLanguageTag("ru")).withZone(ZoneId
-		.systemDefault());
+	private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.forLanguageTag("ru"))
+	    .withZone(ZoneId.systemDefault());
 
 	private final ReportRepository repository;
 	private final DocumentStorage storage;
@@ -43,7 +43,7 @@ public class ReportService {
 	private final ReportMapper mapper;
 
 	public ReportService(@NonNull ReportRepository repository, @NonNull DocumentStorage storage, @NonNull DocumentAnalysisService analysisService,
-		@NonNull ReportPdfRenderer renderer, @NonNull ReportMapper mapper) {
+	    @NonNull ReportPdfRenderer renderer, @NonNull ReportMapper mapper) {
 		this.repository = repository;
 		this.storage = storage;
 		this.analysisService = analysisService;
@@ -106,8 +106,8 @@ public class ReportService {
 		List<ReportData.FieldRow> fields = a.fields().stream().map(f -> new ReportData.FieldRow(fieldTypeName(f), f.value(), f.label())).toList();
 		String classification = typeName(a.classification().type()) + " (уверенность " + Math.round(a.classification().confidence() * 100) + "%)";
 
-		return new ReportData("Отчёт по документу: " + d.getOriginalFilename(), DATE_TIME.format(Instant.now()), principal.username(), properties,
-			classification, a.summary(), fields, sourceName(a.text().source()), text, truncated);
+		return new ReportData("Отчёт по документу: " + d.getOriginalFilename(), DATE_TIME.format(Instant.now()), principal
+		    .username(), properties, classification, a.summary(), fields, sourceName(a.text().source()), text, truncated);
 	}
 
 	private static String fieldTypeName(ExtractedField f) {

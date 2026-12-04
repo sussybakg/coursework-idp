@@ -40,8 +40,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			Document[] result = new Document[1];
 			sessionFactory.inTransaction(session -> {
 				User owner = session.getReference(User.class, data.ownerId());
-				Document doc = new Document(owner, data.originalFilename(), data.format(), data.sizeBytes(), data.sha256(), data.storageKey(),
-					DocumentStatus.UPLOADED, Instant.now(), findType(session, DocumentType.UNKNOWN));
+				Document doc = new Document(owner, data.originalFilename(), data.format(), data.sizeBytes(), data.sha256(), data
+				    .storageKey(), DocumentStatus.UPLOADED, Instant.now(), findType(session, DocumentType.UNKNOWN));
 
 				session.persist(doc);
 				session.flush();
@@ -77,9 +77,9 @@ public class HibernateDocumentRepository implements DocumentRepository {
 					stored.replace(content, textSource);
 				}
 				session.createMutationQuery("delete from ExtractedFieldEntity f where f.document = :document").setParameter("document", document)
-					.executeUpdate();
+				    .executeUpdate();
 				session.createMutationQuery("update Document d set d.status = :status where d = :document").setParameter("status", DocumentStatus.PROCESSED)
-					.setParameter("document", document).executeUpdate();
+				    .setParameter("document", document).executeUpdate();
 			});
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка сохранения текста документа", e);
@@ -92,9 +92,9 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			return Optional.empty();
 		}
 		try {
-			return sessionFactory.fromTransaction(session -> session
-				.createSelectionQuery("from DocumentText t where t.document.storageKey = :storageKey", DocumentText.class)
-				.setParameter("storageKey", storageKey).uniqueResultOptional().map(t -> new DocumentTextDTO(t.getContent(), t.getSource())));
+			return sessionFactory
+			    .fromTransaction(session -> session.createSelectionQuery("from DocumentText t where t.document.storageKey = :storageKey", DocumentText.class)
+			        .setParameter("storageKey", storageKey).uniqueResultOptional().map(t -> new DocumentTextDTO(t.getContent(), t.getSource())));
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения текста документа", e);
 		}
@@ -108,16 +108,15 @@ public class HibernateDocumentRepository implements DocumentRepository {
 		try {
 			return sessionFactory.fromTransaction(session -> {
 				boolean extracted = session
-					.createSelectionQuery("select t.fieldsExtracted from DocumentText t where t.document.storageKey = :storageKey", Boolean.class)
-					.setParameter("storageKey", storageKey).uniqueResultOptional().orElse(false);
+				    .createSelectionQuery("select t.fieldsExtracted from DocumentText t where t.document.storageKey = :storageKey", Boolean.class)
+				    .setParameter("storageKey", storageKey).uniqueResultOptional().orElse(false);
 				if (!extracted) {
 					return Optional.<List<ExtractedField>>empty();
 				}
 				List<ExtractedField> fields = session
-					.createSelectionQuery("from ExtractedFieldEntity f where f.document.storageKey = :storageKey order by f.sortOrder",
-						ExtractedFieldEntity.class)
-					.setParameter("storageKey", storageKey).list().stream().map(f -> new ExtractedField(f.getFieldType(), f.getValue(), f.getLabel()))
-					.toList();
+				    .createSelectionQuery("from ExtractedFieldEntity f where f.document.storageKey = :storageKey order by f.sortOrder",
+				        ExtractedFieldEntity.class)
+				    .setParameter("storageKey", storageKey).list().stream().map(f -> new ExtractedField(f.getFieldType(), f.getValue(), f.getLabel())).toList();
 				return Optional.of(fields);
 			});
 		} catch (Exception e) {
@@ -138,7 +137,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 					return;
 				}
 				session.createMutationQuery("delete from ExtractedFieldEntity f where f.document = :document").setParameter("document", document)
-					.executeUpdate();
+				    .executeUpdate();
 				int position = 0;
 				for (ExtractedField field : fields) {
 					String label = field.label() == null ? "" : field.label();
@@ -154,8 +153,9 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	@Override
 	public void updateDocumentType(String storageKey, DocumentType docType) {
 		try {
-			sessionFactory.inTransaction(session -> session.createMutationQuery("update Document d set d.docTypeEntity = :type where d.storageKey = :storageKey")
-				.setParameter("type", findType(session, docType)).setParameter("storageKey", storageKey).executeUpdate());
+			sessionFactory
+			    .inTransaction(session -> session.createMutationQuery("update Document d set d.docTypeEntity = :type where d.storageKey = :storageKey")
+			        .setParameter("type", findType(session, docType)).setParameter("storageKey", storageKey).executeUpdate());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка сохранения типа документа", e);
 		}
@@ -163,34 +163,31 @@ public class HibernateDocumentRepository implements DocumentRepository {
 
 	private static Document lockByStorageKey(Session session, String storageKey) {
 		return session.createSelectionQuery("from Document d where d.storageKey = :storageKey", Document.class).setParameter("storageKey", storageKey)
-			.setLockMode(LockModeType.PESSIMISTIC_WRITE).uniqueResultOptional().orElse(null);
+		    .setLockMode(LockModeType.PESSIMISTIC_WRITE).uniqueResultOptional().orElse(null);
 	}
 
 	private static DocumentText findStoredText(Session session, Document document) {
 		return session.createSelectionQuery("from DocumentText t where t.document = :document", DocumentText.class).setParameter("document", document)
-			.uniqueResultOptional().orElse(null);
+		    .uniqueResultOptional().orElse(null);
 	}
 
 	private static DocumentTypeEntity findType(Session session, DocumentType type) {
 		return session.createSelectionQuery("from DocumentTypeEntity t where t.code = :code", DocumentTypeEntity.class).setParameter("code", type.name())
-			.uniqueResultOptional().orElseThrow(() -> new RepositoryException("Тип документа не найден в справочнике: " + type));
+		    .uniqueResultOptional().orElseThrow(() -> new RepositoryException("Тип документа не найден в справочнике: " + type));
 	}
 
 	@Override
 	public void updateStatus(String storageKey, DocumentStatus status) {
-		sessionFactory.fromTransaction(session -> session
-				.createMutationQuery("update Document d set d.status = :status where d.storageKey = :storageKey")
-				.setParameter("status", status)
-				.setParameter("storageKey", storageKey)
-				.executeUpdate());
+		sessionFactory.fromTransaction(session -> session.createMutationQuery("update Document d set d.status = :status where d.storageKey = :storageKey")
+		    .setParameter("status", status).setParameter("storageKey", storageKey).executeUpdate());
 	}
 
 	@Override
 	public boolean deleteByStorageKey(String storageKey, long ownerId) {
 		try {
 			return sessionFactory
-				.fromTransaction(session -> session.createMutationQuery("delete from Document d where d.storageKey = :key and d.owner.id = :ownerId")
-					.setParameter("key", storageKey).setParameter("ownerId", ownerId).executeUpdate()) > 0;
+			    .fromTransaction(session -> session.createMutationQuery("delete from Document d where d.storageKey = :key and d.owner.id = :ownerId")
+			        .setParameter("key", storageKey).setParameter("ownerId", ownerId).executeUpdate()) > 0;
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка удаления документа с storageKey = " + storageKey, e);
 		}
@@ -200,7 +197,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	public boolean deleteByStorageKey(String storageKey) {
 		try {
 			return sessionFactory.fromTransaction(session -> session.createMutationQuery("delete from Document d where d.storageKey = :storageKey")
-				.setParameter("storageKey", storageKey).executeUpdate()) > 0;
+			    .setParameter("storageKey", storageKey).executeUpdate()) > 0;
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка удаления документа с storageKey = " + storageKey, e);
 		}
@@ -209,8 +206,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	@Override
 	public List<String> findAllStorageKeys() {
 		try {
-			return sessionFactory.fromTransaction(session ->
-					session.createSelectionQuery("select d.storageKey from Document d", String.class).list());
+			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("select d.storageKey from Document d", String.class).list());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения списка storageKey", e);
 		}
@@ -229,7 +225,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	public List<Document> findAll(long ownerId) {
 		try {
 			return sessionFactory.fromTransaction(
-				session -> session.createSelectionQuery("from Document d where d.owner.id = :ownerId", Document.class).setParameter("ownerId", ownerId).list());
+			    session -> session.createSelectionQuery("from Document d where d.owner.id = :ownerId", Document.class).setParameter("ownerId", ownerId).list());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения списка документов", e);
 		}
@@ -241,10 +237,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			return Optional.empty();
 		}
 		try {
-			return sessionFactory.fromTransaction(session -> session
-					.createSelectionQuery("from Document d where d.storageKey = :storageKey", Document.class)
-					.setParameter("storageKey", storageKey)
-					.uniqueResultOptional());
+			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("from Document d where d.storageKey = :storageKey", Document.class)
+			    .setParameter("storageKey", storageKey).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения документа с storageKey = " + storageKey, e);
 		}
@@ -254,13 +248,13 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	public List<Document> findDuplicates() {
 		try {
 			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("""
-				FROM Document d
-				WHERE d.sha256 IN (
-					SELECT d2.sha256
-					FROM Document d2
-					GROUP BY d2.sha256
-					HAVING COUNT(d2) > 1
-				)""", Document.class).list());
+			    FROM Document d
+			    WHERE d.sha256 IN (
+			    	SELECT d2.sha256
+			    	FROM Document d2
+			    	GROUP BY d2.sha256
+			    	HAVING COUNT(d2) > 1
+			    )""", Document.class).list());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения дубликатов документов", e);
 		}
@@ -270,15 +264,15 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	public List<Document> findDuplicates(long ownerId) {
 		try {
 			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("""
-				FROM Document d
-				WHERE d.owner.id = :ownerId
-				AND d.sha256 IN (
-					SELECT d2.sha256
-					FROM Document d2
-					WHERE d2.owner.id = :ownerId
-					GROUP BY d2.sha256
-					HAVING COUNT(d2) > 1
-				)""", Document.class).setParameter("ownerId", ownerId).list());
+			    FROM Document d
+			    WHERE d.owner.id = :ownerId
+			    AND d.sha256 IN (
+			    	SELECT d2.sha256
+			    	FROM Document d2
+			    	WHERE d2.owner.id = :ownerId
+			    	GROUP BY d2.sha256
+			    	HAVING COUNT(d2) > 1
+			    )""", Document.class).setParameter("ownerId", ownerId).list());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения дубликатов документов", e);
 		}
@@ -290,11 +284,9 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			return Optional.empty();
 		}
 		try {
-			return sessionFactory.fromTransaction(session -> session
-					.createSelectionQuery("select d.status from Document d where d.storageKey = :storageKey", DocumentStatus.class)
-					.setParameter("storageKey", storageKey)
-					.uniqueResultOptional()
-			);
+			return sessionFactory.fromTransaction(
+			    session -> session.createSelectionQuery("select d.status from Document d where d.storageKey = :storageKey", DocumentStatus.class)
+			        .setParameter("storageKey", storageKey).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения статуса документа", e);
 		}
@@ -307,11 +299,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
 		}
 		try {
 			return sessionFactory.fromTransaction(session -> session
-					.createSelectionQuery("select d.status from Document d where d.storageKey = :storageKey and d.owner.id = :ownerId", DocumentStatus.class)
-					.setParameter("storageKey", storageKey)
-					.setParameter("ownerId", ownerId)
-					.uniqueResultOptional()
-			);
+			    .createSelectionQuery("select d.status from Document d where d.storageKey = :storageKey and d.owner.id = :ownerId", DocumentStatus.class)
+			    .setParameter("storageKey", storageKey).setParameter("ownerId", ownerId).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения статуса документа", e);
 		}
@@ -321,7 +310,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	public void resetInterruptedProcessing() {
 		try {
 			sessionFactory.inTransaction(session -> session.createMutationQuery("update Document d set d.status = :failed where d.status = :processing")
-				.setParameter("failed", DocumentStatus.FAILED).setParameter("processing", DocumentStatus.PROCESSING).executeUpdate());
+			    .setParameter("failed", DocumentStatus.FAILED).setParameter("processing", DocumentStatus.PROCESSING).executeUpdate());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка очистки зависших документов", e);
 		}

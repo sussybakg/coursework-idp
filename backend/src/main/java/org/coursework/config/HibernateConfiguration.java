@@ -26,9 +26,10 @@ public final class HibernateConfiguration {
 	}
 
 	private static SessionFactory create(ServerConfig serverConfig) {
-		return new HibernatePersistenceConfiguration("IDP").managedClasses(User.class, RoleEntity.class, Document.class, DocumentTypeEntity.class, DocumentText.class,
-			ExtractedFieldEntity.class, Report.class, AuditLog.class, SystemLock.class).jdbcUrl(serverConfig.dbUrl())
-			.jdbcCredentials(serverConfig.dbUsername(), serverConfig.dbPassword()).showSql(serverConfig.showSql(), true, false)
-			.schemaToolingAction(Action.UPDATE).createEntityManagerFactory();
+		return new HibernatePersistenceConfiguration("IDP")
+		    .managedClasses(User.class, RoleEntity.class, Document.class, DocumentTypeEntity.class, DocumentText.class, ExtractedFieldEntity.class,
+		        Report.class, AuditLog.class, SystemLock.class)
+		    .jdbcUrl(serverConfig.dbUrl()).jdbcCredentials(serverConfig.dbUsername(), serverConfig.dbPassword()).showSql(serverConfig.showSql(), true, false)
+		    .schemaToolingAction(Action.UPDATE).createEntityManagerFactory();
 	}
 }

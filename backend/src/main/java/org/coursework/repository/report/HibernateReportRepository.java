@@ -43,9 +43,9 @@ public class HibernateReportRepository implements ReportRepository {
 	@Override
 	public List<Report> findAll(long ownerId) {
 		try {
-			return sessionFactory.fromTransaction(session -> session
-				.createSelectionQuery("from Report r where r.owner.id = :ownerId order by r.createdAt desc", Report.class).setParameter("ownerId", ownerId)
-				.list());
+			return sessionFactory
+			    .fromTransaction(session -> session.createSelectionQuery("from Report r where r.owner.id = :ownerId order by r.createdAt desc", Report.class)
+			        .setParameter("ownerId", ownerId).list());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения списка отчётов", e);
 		}
@@ -54,9 +54,9 @@ public class HibernateReportRepository implements ReportRepository {
 	@Override
 	public Optional<Report> findById(long id, long ownerId) {
 		try {
-			return sessionFactory.fromTransaction(session -> session
-				.createSelectionQuery("from Report r where r.id = :id and r.owner.id = :ownerId", Report.class).setParameter("id", id)
-				.setParameter("ownerId", ownerId).uniqueResultOptional());
+			return sessionFactory
+			    .fromTransaction(session -> session.createSelectionQuery("from Report r where r.id = :id and r.owner.id = :ownerId", Report.class)
+			        .setParameter("id", id).setParameter("ownerId", ownerId).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения отчёта", e);
 		}
@@ -66,9 +66,8 @@ public class HibernateReportRepository implements ReportRepository {
 	public Optional<String> delete(long id, long ownerId) {
 		try {
 			return sessionFactory.fromTransaction(session -> {
-				Optional<Report> report = session
-					.createSelectionQuery("from Report r where r.id = :id and r.owner.id = :ownerId", Report.class).setParameter("id", id)
-					.setParameter("ownerId", ownerId).uniqueResultOptional();
+				Optional<Report> report = session.createSelectionQuery("from Report r where r.id = :id and r.owner.id = :ownerId", Report.class)
+				    .setParameter("id", id).setParameter("ownerId", ownerId).uniqueResultOptional();
 				report.ifPresent(session::remove);
 				return report.map(Report::getStorageKey);
 			});

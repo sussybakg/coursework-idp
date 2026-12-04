@@ -80,22 +80,18 @@ public class LocalDocumentStorage implements DocumentStorage {
 
 	public Stream<StoredFile> listAll() {
 		try {
-			return Files.walk(root)
-					.filter(Files::isRegularFile)
-					.filter(p -> !p.getFileName().toString().endsWith(".tmp"))
-					.map(p -> {
-						String fileName = p.getFileName().toString();
-						if (!KEY.matcher(fileName).matches()) {
-							return null;
-						}
-						try {
-							var attrs = Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class);
-							return new StoredFile(fileName, attrs.lastModifiedTime().toInstant(), attrs.size());
-						} catch (IOException e) {
-							throw new StorageException("Ошибка чтения атрибутов файла " + p, e);
-						}
-					})
-					.filter(Objects::nonNull);
+			return Files.walk(root).filter(Files::isRegularFile).filter(p -> !p.getFileName().toString().endsWith(".tmp")).map(p -> {
+				String fileName = p.getFileName().toString();
+				if (!KEY.matcher(fileName).matches()) {
+					return null;
+				}
+				try {
+					var attrs = Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class);
+					return new StoredFile(fileName, attrs.lastModifiedTime().toInstant(), attrs.size());
+				} catch (IOException e) {
+					throw new StorageException("Ошибка чтения атрибутов файла " + p, e);
+				}
+			}).filter(Objects::nonNull);
 		} catch (IOException e) {
 			throw new StorageException("Ошибка обхода хранилища", e);
 		}

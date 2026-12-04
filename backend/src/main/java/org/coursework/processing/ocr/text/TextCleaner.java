@@ -8,9 +8,8 @@ public final class TextCleaner {
 	private static final String LATIN_LOOKALIKES = "AaBCcEeHKMOoPpTXxyY";
 	private static final String CYRILLIC_LOOKALIKES = "АаВСсЕеНКМОоРрТХхуУ";
 
-	private static final Map<Character, Character> DIGIT_LOOKALIKES = Map.ofEntries(
-		Map.entry('О', '0'), Map.entry('о', '0'), Map.entry('O', '0'), Map.entry('o', '0'),
-		Map.entry('З', '3'), Map.entry('з', '3'), Map.entry('S', '5'), Map.entry('s', '5'));
+	private static final Map<Character, Character> DIGIT_LOOKALIKES = Map.ofEntries(Map.entry('О', '0'), Map.entry('о', '0'), Map.entry('O', '0'),
+	    Map.entry('o', '0'), Map.entry('З', '3'), Map.entry('з', '3'), Map.entry('S', '5'), Map.entry('s', '5'));
 
 	private static final Pattern LEGAL_FORM = Pattern.compile("(?<![\\p{L}\\d])[OОоo0][OОоo0][OОоo0](?=\\s*[«\"“])");
 	private static final Pattern RUBLES = Pattern.compile("(?<=\\d)\\s*(?:ВУ№?|р[уyv][б6]\\.?|py[б6]\\.?|ру6\\.?)(?![\\p{L}\\d])", Pattern.CASE_INSENSITIVE);

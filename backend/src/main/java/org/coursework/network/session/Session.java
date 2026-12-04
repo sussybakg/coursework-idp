@@ -36,7 +36,7 @@ public class Session implements Runnable, AutoCloseable {
 	@Override
 	public void run() {
 		try (ObjectInputStream input = new ObjectInputStream(clientSocket.getInputStream());
-			ObjectOutputStream output = new ObjectOutputStream(clientSocket.getOutputStream())) {
+		    ObjectOutputStream output = new ObjectOutputStream(clientSocket.getOutputStream())) {
 			isRunning = true;
 			while (isRunning) {
 				try {
@@ -54,7 +54,8 @@ public class Session implements Runnable, AutoCloseable {
 					log.warn("Превышено время ожидания {}", clientSocket.getRemoteSocketAddress());
 					try {
 						writeObjectToStream(output, new Response(-1, false, "Превышено время ожидания", null));
-					} catch (IOException ignored) { }
+					} catch (IOException ignored) {
+					}
 					isRunning = false;
 				} catch (IOException | ClassNotFoundException | RuntimeException e) {
 					if (e instanceof EOFException) {

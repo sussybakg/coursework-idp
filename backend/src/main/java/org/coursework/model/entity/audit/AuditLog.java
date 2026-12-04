@@ -45,7 +45,7 @@ public class AuditLog {
 	private Instant createdAt;
 
 	public AuditLog(User user, @NonNull String username, @NonNull String operation, String target, boolean success, String message,
-		@NonNull Instant createdAt) {
+	    @NonNull Instant createdAt) {
 		this.user = user;
 		this.username = username;
 		this.operation = operation;

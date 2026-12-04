@@ -7,6 +7,7 @@ import lombok.*;
 import org.coursework.model.enums.user.Role;
 
 @Getter
+@AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "users")

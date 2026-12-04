@@ -28,7 +28,7 @@ public class DocumentService {
 	private final OcrJobService ocrJobService;
 
 	public DocumentService(@NonNull DocumentRepository repository, @NonNull DocumentStorage storage, @NonNull DocumentMapper mapper,
-		@NonNull OcrJobService ocrJobService) {
+	    @NonNull OcrJobService ocrJobService) {
 		this.repository = repository;
 		this.storage = storage;
 		this.mapper = mapper;
@@ -81,7 +81,7 @@ public class DocumentService {
 
 	public DocumentStatus getDocumentStatus(String storageKey, Principal principal) {
 		return (isAdmin(principal) ? repository.getDocumentStatus(storageKey) : repository.getDocumentStatus(storageKey, principal.id()))
-			.orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
+		    .orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
 	}
 
 	public void startOcr(String storageKey, Principal principal) {

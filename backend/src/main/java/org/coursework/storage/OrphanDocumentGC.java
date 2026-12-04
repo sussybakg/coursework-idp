@@ -21,8 +21,7 @@ public class OrphanDocumentGC {
 
 	private final AtomicBoolean running = new AtomicBoolean(false);
 
-	public OrphanDocumentGC(DocumentRepository documentRepository, LocalDocumentStorage storage,
-								   Duration gracePeriod, int batchLimit, boolean dryRun) {
+	public OrphanDocumentGC(DocumentRepository documentRepository, LocalDocumentStorage storage, Duration gracePeriod, int batchLimit, boolean dryRun) {
 		this.documentRepository = documentRepository;
 		this.storage = storage;
 		this.gracePeriod = gracePeriod;
@@ -48,17 +47,12 @@ public class OrphanDocumentGC {
 
 		List<StoredFile> candidates;
 		try (var files = storage.listAll()) {
-			candidates = files
-					.filter(f -> f.lastModified().isBefore(threshold))
-					.filter(f -> !knownKeys.contains(f.key()))
-					.limit(batchLimit)
-					.toList();
+			candidates = files.filter(f -> f.lastModified().isBefore(threshold)).filter(f -> !knownKeys.contains(f.key())).limit(batchLimit).toList();
 		}
 
 		if (knownKeys.isEmpty() && !candidates.isEmpty()) {
-			throw new StorageException(
-					"GC прерван: в БД нет ни одного документа, а в хранилище найдены файлы (" + candidates.size() + "). " +
-							"Проверьте подключение к БД и путь хранилища.");
+			throw new StorageException("GC прерван: в БД нет ни одного документа, а в хранилище найдены файлы (" + candidates.size() + "). "
+			    + "Проверьте подключение к БД и путь хранилища.");
 		}
 
 		if (candidates.isEmpty()) {

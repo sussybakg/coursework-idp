@@ -29,6 +29,6 @@ public class FindDuplicatesAction implements Action {
 
 	@Override
 	public Permission getPermission() {
-		return Permission.DOCUMENT_READ;
+		return Permission.BASIC_ANALYSIS;
 	}
 }

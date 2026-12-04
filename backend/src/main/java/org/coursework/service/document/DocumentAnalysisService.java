@@ -22,7 +22,7 @@ public class DocumentAnalysisService {
 	private final Summarizer summarizer;
 
 	public DocumentAnalysisService(@NonNull DocumentTextService texts, @NonNull DocumentService documents, @NonNull DocumentRepository repository,
-		@NonNull FieldExtractor fieldExtractor, @NonNull Classifier classifier, @NonNull Summarizer summarizer) {
+	    @NonNull FieldExtractor fieldExtractor, @NonNull Classifier classifier, @NonNull Summarizer summarizer) {
 		this.texts = texts;
 		this.documents = documents;
 		this.repository = repository;

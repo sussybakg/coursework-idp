@@ -97,10 +97,10 @@ public class Server implements SessionListener {
 	@Override
 	public void onUserDelete(Principal principal) {
 		activeSessions.stream().filter(session -> session.getCurrentUser() != null && session.getCurrentUser().id() == principal.id()).toList()
-			.forEach(session -> {
-				session.close();
-				activeSessions.remove(session);
-			});
+		    .forEach(session -> {
+			    session.close();
+			    activeSessions.remove(session);
+		    });
 	}
 
 	private void sendError(Socket clientSocket, String message) {

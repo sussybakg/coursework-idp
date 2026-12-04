@@ -118,18 +118,17 @@ public class App {
 		PaddleOcr paddleOcr = createOcr(ocrConfig);
 		OcrJobService ocrJobService = new OcrJobService(documentRepository, documentStorage, new PdfOcrExtractor(paddleOcr));
 		DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper, ocrJobService);
-		DocumentTextService textService = new DocumentTextService(documentService, documentRepository, documentStorage,
-			new TextExtractorRegistry(serverConfig.documentCharset()));
+		DocumentTextService textService = new DocumentTextService(documentService, documentRepository, documentStorage, new TextExtractorRegistry(serverConfig
+		    .documentCharset()));
 		FieldExtractor fieldExtractor = RegexFieldExtractor.withStandardRules();
 		Classifier classifier = new KeywordClassifier();
 		Summarizer summarizer = new TextRankSummarizer();
-		DocumentAnalysisService analysisService = new DocumentAnalysisService(textService, documentService, documentRepository, fieldExtractor,
-			classifier, summarizer);
+		DocumentAnalysisService analysisService = new DocumentAnalysisService(textService, documentService, documentRepository, fieldExtractor, classifier, summarizer);
 
 		ReportRepository reportRepository = new HibernateReportRepository(sessionFactory);
 		ReportMapper reportMapper = new ReportMapper(json);
-		ReportService reportService = new ReportService(reportRepository, new LocalDocumentStorage(serverConfig.reportsDir()), analysisService,
-			new ReportPdfRenderer(), reportMapper);
+		ReportService reportService = new ReportService(reportRepository, new LocalDocumentStorage(serverConfig
+		    .reportsDir()), analysisService, new ReportPdfRenderer(), reportMapper);
 
 		Map<Operation, Action> actions = new EnumMap<>(Operation.class);
 		actions.putAll(userActions(userService, new UserMapper(json), permissions));
@@ -138,8 +137,8 @@ public class App {
 		actions.put(Operation.GET_AUDIT_LOG, new GetAuditLogAction(auditService, json));
 		RequestDispatcher dispatcher = new RequestDispatcher(actions, permissions, new ExceptionTranslator(), auditService, json);
 
-		OrphanDocumentGC collector = new OrphanDocumentGC(documentRepository, documentStorage, serverConfig.storageGracePeriod(), serverConfig.batchLimit(),
-			GC_DRY_RUN);
+		OrphanDocumentGC collector = new OrphanDocumentGC(documentRepository, documentStorage, serverConfig.storageGracePeriod(), serverConfig
+		    .batchLimit(), GC_DRY_RUN);
 		ScheduledExecutorService gcScheduler = startGc(collector, serverConfig.gcFrequency());
 
 		List<AutoCloseable> resources = List.of(gcScheduler::shutdown, ocrJobService, paddleOcr);
@@ -149,31 +148,29 @@ public class App {
 	private static Map<Operation, Action> userActions(UserService userService, UserMapper userMapper, RolePermissionRegistry permissions) {
 		UserValidator validator = new UserValidator();
 		return Map.of(Operation.LOGIN, new LoginAction(userService, userMapper, validator, permissions), Operation.REGISTER,
-			new RegisterAction(userService, userMapper, validator), Operation.DISCONNECT, new DisconnectAction(), Operation.LOGOUT, new LogoutAction(),
-			Operation.DELETE_USER, new DeleteUserAction(userService, userMapper), Operation.GET_USER_LIST, new ListUsersAction(userService, userMapper),
-			Operation.UPDATE_USER, new UpdateUserAction(userService, userMapper, validator));
+		    new RegisterAction(userService, userMapper, validator), Operation.DISCONNECT, new DisconnectAction(), Operation.LOGOUT, new LogoutAction(),
+		    Operation.DELETE_USER, new DeleteUserAction(userService, userMapper), Operation.GET_USER_LIST, new ListUsersAction(userService, userMapper),
+		    Operation.UPDATE_USER, new UpdateUserAction(userService, userMapper, validator));
 	}
 
 	private static Map<Operation, Action> documentActions(DocumentService documents, DocumentTextService texts, DocumentAnalysisService analysis,
-		DocumentMapper mapper) {
-		return Map.ofEntries(
-			Map.entry(Operation.UPLOAD_DOCUMENT, new UploadDocumentAction(documents, mapper, new MetadataValidator())),
-			Map.entry(Operation.DELETE_DOCUMENT, new DeleteDocumentAction(documents, mapper)),
-			Map.entry(Operation.DOWNLOAD_DOCUMENT, new DownloadDocumentByStorageKeyAction(documents, mapper)),
-			Map.entry(Operation.GET_DOCUMENT_LIST, new FindAllDocumentsAction(documents, mapper)),
-			Map.entry(Operation.FIND_DUPLICATES, new FindDuplicatesAction(documents, mapper)),
-			Map.entry(Operation.GET_DOCUMENT_STATUS, new GetDocumentStatusAction(documents, mapper)),
-			Map.entry(Operation.START_OCR, new StartOcrAction(documents, mapper)),
-			Map.entry(Operation.EXTRACT_TEXT, new ExtractTextAction(texts, mapper)),
-			Map.entry(Operation.EXTRACT_VALUES, new ExtractFieldsAction(analysis, mapper)),
-			Map.entry(Operation.CLASSIFY, new ClassifyDocumentAction(analysis, mapper)),
-			Map.entry(Operation.SUMMARIZE, new SummarizeDocumentAction(analysis, mapper)));
+	    DocumentMapper mapper) {
+		return Map.ofEntries(Map.entry(Operation.UPLOAD_DOCUMENT, new UploadDocumentAction(documents, mapper, new MetadataValidator())),
+		    Map.entry(Operation.DELETE_DOCUMENT, new DeleteDocumentAction(documents, mapper)),
+		    Map.entry(Operation.DOWNLOAD_DOCUMENT, new DownloadDocumentByStorageKeyAction(documents, mapper)),
+		    Map.entry(Operation.GET_DOCUMENT_LIST, new FindAllDocumentsAction(documents, mapper)),
+		    Map.entry(Operation.FIND_DUPLICATES, new FindDuplicatesAction(documents, mapper)),
+		    Map.entry(Operation.GET_DOCUMENT_STATUS, new GetDocumentStatusAction(documents, mapper)),
+		    Map.entry(Operation.START_OCR, new StartOcrAction(documents, mapper)), Map.entry(Operation.EXTRACT_TEXT, new ExtractTextAction(texts, mapper)),
+		    Map.entry(Operation.EXTRACT_VALUES, new ExtractFieldsAction(analysis, mapper)),
+		    Map.entry(Operation.CLASSIFY, new ClassifyDocumentAction(analysis, mapper)),
+		    Map.entry(Operation.SUMMARIZE, new SummarizeDocumentAction(analysis, mapper)));
 	}
 
 	private static Map<Operation, Action> reportActions(ReportService reports, ReportMapper reportMapper, DocumentMapper documentMapper) {
 		return Map.of(Operation.CREATE_REPORT, new CreateReportAction(reports, reportMapper, documentMapper), Operation.GET_REPORT_LIST,
-			new ListReportsAction(reports, reportMapper), Operation.EXPORT, new ExportReportAction(reports, reportMapper), Operation.DELETE_REPORT,
-			new DeleteReportAction(reports, reportMapper));
+		    new ListReportsAction(reports, reportMapper), Operation.EXPORT, new ExportReportAction(reports, reportMapper), Operation.DELETE_REPORT,
+		    new DeleteReportAction(reports, reportMapper));
 	}
 
 	private static PaddleOcr createOcr(OcrConfig ocrConfig) {

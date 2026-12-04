@@ -33,6 +33,11 @@ public class RoleEntity {
 	@Enumerated(EnumType.STRING)
 	private Set<Permission> permissions = new HashSet<>();
 
+	public void replacePermissions(@NonNull Set<Permission> newPermissions) {
+		permissions.clear();
+		permissions.addAll(newPermissions);
+	}
+
 	public RoleEntity(@NonNull String code, @NonNull String description, @NonNull Set<Permission> permissions) {
 		this.code = code;
 		this.description = description;

@@ -27,7 +27,7 @@ public class LoginAction implements Action {
 	private final RolePermissionRegistry permissions;
 
 	public LoginAction(@NonNull UserService userService, @NonNull UserMapper userMapper, @NonNull UserValidator userValidator,
-		@NonNull RolePermissionRegistry permissions) {
+	    @NonNull RolePermissionRegistry permissions) {
 		this.permissions = permissions;
 		this.userService = userService;
 		this.userMapper = userMapper;
@@ -39,7 +39,7 @@ public class LoginAction implements Action {
 		UserCredentials credentials = userMapper.readCredentials(request);
 		userValidator.validateLogin(credentials);
 		Principal principal = userService.authenticate(credentials.username(), credentials.password())
-			.orElseThrow(() -> new UserNotFoundException("Неверный логин или пароль"));
+		    .orElseThrow(() -> new UserNotFoundException("Неверный логин или пароль"));
 		if (context.isAuthenticated() && context.principal().id() != principal.id()) {
 			throw new UserAlreadyLoggedInException("Не удалось выполнить вход: пользователь уже авторизован");
 		}

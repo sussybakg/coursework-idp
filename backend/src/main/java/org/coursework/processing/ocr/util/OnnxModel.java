@@ -30,7 +30,7 @@ public final class OnnxModel implements AutoCloseable {
 
 	public Object run(float[] input, long... shape) {
 		try (OnnxTensor tensor = OnnxTensor.createTensor(environment, FloatBuffer.wrap(input), shape);
-			OrtSession.Result result = session.run(Map.of(inputName, tensor))) {
+		    OrtSession.Result result = session.run(Map.of(inputName, tensor))) {
 			return result.get(0).getValue();
 		} catch (OrtException e) {
 			throw new OcrException("Ошибка работы модели OCR (" + name + ")", e);

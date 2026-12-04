@@ -28,25 +28,23 @@ public class KeywordClassifier implements Classifier {
 	private static final Map<DocumentType, List<Keyword>> KEYWORDS = new EnumMap<>(DocumentType.class);
 
 	static {
-		KEYWORDS.put(DocumentType.CONTRACT, List.of(
-				Keyword.of("договор", 3), Keyword.of("предмет договор", 3), Keyword.of("стороны", 1),
-				Keyword.of("ответственность сторон", 2), Keyword.of("срок действия", 2), Keyword.of("реквизиты сторон", 2),
-				Keyword.of("заказчик", 1), Keyword.of("исполнитель", 1), Keyword.of("поставщик", 1), Keyword.of("покупатель", 1)));
-		KEYWORDS.put(DocumentType.INVOICE, List.of(
-				Keyword.of("счет на оплату", 5), Keyword.of("счет-фактура", 5), Keyword.exact("счет", 2), Keyword.of("к оплате", 2),
-				Keyword.of("банк получателя", 2), Keyword.exact("бик", 1), Keyword.of("итого", 1), Keyword.exact("ндс", 1)));
-		KEYWORDS.put(DocumentType.ACT, List.of(
-				Keyword.of("акт выполненных работ", 5), Keyword.of("акт оказанных услуг", 5), Keyword.of("акт приема", 4),
-				Keyword.of("акт сдачи", 4), Keyword.exact("акт", 3), Keyword.of("претензий не имеет", 3),
-				Keyword.of("работы выполнены", 2), Keyword.of("услуги оказаны", 2)));
-		KEYWORDS.put(DocumentType.WAYBILL, List.of(
-				Keyword.of("товарная накладная", 5), Keyword.of("транспортная накладная", 5), Keyword.exact("накладная", 3),
-				Keyword.of("торг-12", 3), Keyword.of("грузоотправитель", 3), Keyword.of("грузополучатель", 3)));
+		KEYWORDS.put(DocumentType.CONTRACT,
+		    List.of(Keyword.of("договор", 3), Keyword.of("предмет договор", 3), Keyword.of("стороны", 1), Keyword.of("ответственность сторон", 2),
+		        Keyword.of("срок действия", 2), Keyword.of("реквизиты сторон", 2), Keyword.of("заказчик", 1), Keyword.of("исполнитель", 1),
+		        Keyword.of("поставщик", 1), Keyword.of("покупатель", 1)));
+		KEYWORDS.put(DocumentType.INVOICE, List.of(Keyword.of("счет на оплату", 5), Keyword.of("счет-фактура", 5), Keyword.exact("счет", 2),
+		    Keyword.of("к оплате", 2), Keyword.of("банк получателя", 2), Keyword.exact("бик", 1), Keyword.of("итого", 1), Keyword.exact("ндс", 1)));
+		KEYWORDS.put(DocumentType.ACT,
+		    List.of(Keyword.of("акт выполненных работ", 5), Keyword.of("акт оказанных услуг", 5), Keyword.of("акт приема", 4), Keyword.of("акт сдачи", 4),
+		        Keyword.exact("акт", 3), Keyword.of("претензий не имеет", 3), Keyword.of("работы выполнены", 2), Keyword.of("услуги оказаны", 2)));
+		KEYWORDS.put(DocumentType.WAYBILL, List.of(Keyword.of("товарная накладная", 5), Keyword.of("транспортная накладная", 5), Keyword.exact("накладная", 3),
+		    Keyword.of("торг-12", 3), Keyword.of("грузоотправитель", 3), Keyword.of("грузополучатель", 3)));
 	}
 
 	@Override
 	public Classification classify(String text, List<ExtractedField> fields) {
-		if (text == null || text.isBlank()) return unknown();
+		if (text == null || text.isBlank())
+			return unknown();
 
 		String normalized = text.toLowerCase(Locale.ROOT).replace('ё', 'е').replaceAll("\\s+", " ");
 		String title = normalized.substring(0, Math.min(TITLE_CHARS, normalized.length()));
@@ -66,16 +64,19 @@ public class KeywordClassifier implements Classifier {
 				second = score;
 			}
 		}
-		if (top < MIN_SCORE || top == second) return unknown();
+		if (top < MIN_SCORE || top == second)
+			return unknown();
 		return new Classification(best, (double) top / total);
 	}
 
 	private static int score(Keyword keyword, String text, String title) {
 		Matcher matcher = keyword.pattern().matcher(text);
 		int count = 0;
-		while (count < MAX_COUNT && matcher.find()) count++;
+		while (count < MAX_COUNT && matcher.find())
+			count++;
 		int score = count * keyword.weight();
-		if (keyword.pattern().matcher(title).find()) score += 2 * keyword.weight();
+		if (keyword.pattern().matcher(title).find())
+			score += 2 * keyword.weight();
 		return score;
 	}
 

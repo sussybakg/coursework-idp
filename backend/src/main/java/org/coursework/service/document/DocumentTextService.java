@@ -19,7 +19,7 @@ public class DocumentTextService {
 	private final TextExtractorRegistry extractors;
 
 	public DocumentTextService(@NonNull DocumentService documents, @NonNull DocumentRepository repository, @NonNull DocumentStorage storage,
-		@NonNull TextExtractorRegistry extractors) {
+	    @NonNull TextExtractorRegistry extractors) {
 		this.documents = documents;
 		this.repository = repository;
 		this.storage = storage;

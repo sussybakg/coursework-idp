@@ -21,7 +21,7 @@ import org.coursework.service.audit.AuditService;
 public class RequestDispatcher {
 	private static final String GUEST_NAME = "гость";
 	private static final Set<Operation> SILENT = EnumSet.of(Operation.GET_DOCUMENT_STATUS, Operation.GET_DOCUMENT_LIST, Operation.GET_REPORT_LIST,
-		Operation.GET_AUDIT_LOG, Operation.DISCONNECT);
+	    Operation.GET_AUDIT_LOG, Operation.DISCONNECT);
 
 	private final Map<Operation, Action> actions;
 	private final RolePermissionRegistry rolePermissionRegistry;
@@ -30,7 +30,7 @@ public class RequestDispatcher {
 	private final JsonSupport json;
 
 	public RequestDispatcher(@NonNull Map<Operation, Action> actions, @NonNull RolePermissionRegistry rolePermissionRegistry,
-		@NonNull ExceptionTranslator translator, @NonNull AuditService auditService, @NonNull JsonSupport json) {
+	    @NonNull ExceptionTranslator translator, @NonNull AuditService auditService, @NonNull JsonSupport json) {
 		this.actions = Map.copyOf(actions);
 		this.rolePermissionRegistry = rolePermissionRegistry;
 		this.translator = translator;
@@ -71,7 +71,7 @@ public class RequestDispatcher {
 		Permission required = action.getPermission();
 		if (required == null) {
 			return translator.translate(request, "Внутренняя ошибка сервера",
-				new IllegalStateException("У действия " + action.getClass().getSimpleName() + " не указано требуемое право"));
+			    new IllegalStateException("У действия " + action.getClass().getSimpleName() + " не указано требуемое право"));
 		}
 		Role clientRole = context.isAuthenticated() ? context.principal().role() : Role.GUEST;
 		Set<Permission> permissions = rolePermissionRegistry.getPermissions(clientRole);

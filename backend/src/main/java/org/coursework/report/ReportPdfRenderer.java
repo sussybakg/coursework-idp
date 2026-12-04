@@ -273,16 +273,20 @@ public class ReportPdfRenderer {
 
 		private String clean(String text, PDFont font) {
 			StringBuilder sb = new StringBuilder(text.length());
-			text.codePoints().forEach(cp -> {
+			for (int i = 0; i < text.length();) {
+				int cp = text.codePointAt(i);
+				i += Character.charCount(cp);
+
 				if (cp == '\t') {
 					sb.append("    ");
 				} else if (cp < 0x20 || cp == 0x7F || (cp >= 0x80 && cp < 0xA0) || cp == 0x2028 || cp == 0x2029) {
+					continue;
 				} else if (supports(font, cp)) {
 					sb.appendCodePoint(cp);
 				} else {
 					sb.append('?');
 				}
-			});
+			}
 			return sb.toString();
 		}
 

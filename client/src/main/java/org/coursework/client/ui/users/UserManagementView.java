@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -17,11 +18,14 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import org.coursework.client.ui.common.Dialogs;
 import org.coursework.client.ui.common.StatusLabel;
+import org.coursework.client.ui.common.Toolbars;
 import org.coursework.client.user.UserInfo;
 import org.coursework.client.user.UserRole;
 
@@ -31,12 +35,12 @@ public class UserManagementView {
     public record UserChange(String username, String role, String password) {}
 
     private final TableView<UserInfo> table = new TableView<>();
-    private final Button addButton = new Button("Добавить");
-    private final Button editButton = new Button("Изменить");
+    private final Button addButton = new Button("Добавить…");
+    private final Button editButton = new Button("Изменить…");
     private final Button deleteButton = new Button("Удалить");
     private final Button refreshButton = new Button("Обновить");
     private final StatusLabel statusLabel = new StatusLabel();
-    private final VBox root = new VBox(12);
+    private final BorderPane root = new BorderPane();
 
     public UserManagementView() {
         TableColumn<UserInfo, String> usernameColumn = new TableColumn<>("Логин");
@@ -60,13 +64,19 @@ public class UserManagementView {
             deleteButton.setDisable(selected == null);
         });
 
+        for (Button button : List.of(addButton, editButton, deleteButton)) {
+            button.setMinWidth(Toolbars.ACTION_BUTTON_WIDTH);
+        }
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox toolbar = new HBox(8, addButton, editButton, deleteButton, spacer, refreshButton);
+        Node toolbar = Toolbars.wrap(new HBox(8, addButton, editButton, deleteButton, Toolbars.vertical(), spacer, Toolbars.vertical(), refreshButton));
 
         statusLabel.setMaxWidth(Double.MAX_VALUE);
-        root.setPadding(new Insets(16));
-        root.getChildren().addAll(toolbar, table, statusLabel);
+        VBox content = new VBox(8, table, statusLabel);
+        content.setPadding(new Insets(12, 16, 12, 16));
+        VBox.setVgrow(table, Priority.ALWAYS);
+        root.setTop(toolbar);
+        root.setCenter(content);
     }
 
     public Parent root() { return root; }
@@ -126,6 +136,7 @@ public class UserManagementView {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
                 "Удалить пользователя «" + username + "»? Действие необратимо.", ButtonType.OK, ButtonType.CANCEL);
         alert.setHeaderText(null);
+        Dialogs.attach(alert, root);
         return alert.showAndWait().filter(button -> button == ButtonType.OK).isPresent();
     }
 
@@ -156,7 +167,7 @@ public class UserManagementView {
         return grid;
     }
 
-    private static <T> Dialog<T> dialog(String title, String okText, Parent content) {
+    private <T> Dialog<T> dialog(String title, String okText, Parent content) {
         Dialog<T> dialog = new Dialog<>();
         dialog.setTitle(title);
         dialog.setHeaderText(null);
@@ -164,6 +175,6 @@ public class UserManagementView {
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
         ((Button) dialog.getDialogPane().lookupButton(ButtonType.OK)).setText(okText);
         ((Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL)).setText("Отмена");
-        return dialog;
+        return Dialogs.attach(dialog, root);
     }
 }

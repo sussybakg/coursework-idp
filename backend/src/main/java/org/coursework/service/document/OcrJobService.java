@@ -17,8 +17,7 @@ public class OcrJobService implements AutoCloseable {
 	private static final int QUEUE_CAPACITY = 20;
 	private static final long SHUTDOWN_WAIT_SECONDS = 30;
 
-	private final ExecutorService pool = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY),
-		new ThreadPoolExecutor.AbortPolicy());
+	private final ExecutorService pool = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY), new ThreadPoolExecutor.AbortPolicy());
 	private final Set<String> running = ConcurrentHashMap.newKeySet();
 	private final DocumentRepository repository;
 	private final DocumentStorage storage;

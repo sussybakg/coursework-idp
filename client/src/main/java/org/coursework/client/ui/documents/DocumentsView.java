@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -28,6 +29,8 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Separator;
 import javafx.scene.control.SeparatorMenuItem;
+import org.coursework.client.ui.common.Dialogs;
+import org.coursework.client.ui.common.Toolbars;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -65,13 +68,19 @@ public class DocumentsView {
     private static final class Command {
         private final String text;
         private final Need need;
+        private final String permission;
         private final List<ButtonBase> buttons = new ArrayList<>();
         private final List<MenuItem> items = new ArrayList<>();
         private Runnable handler = () -> { };
 
-        Command(String text, Need need) {
+        Command(String text, Need need, String permission) {
             this.text = text;
             this.need = need;
+            this.permission = permission;
+        }
+
+        boolean allowed(Set<String> granted) {
+            return permission == null || granted.contains(permission);
         }
 
         Button button() {
@@ -94,19 +103,19 @@ public class DocumentsView {
         }
     }
 
-    private final Command upload = new Command("Загрузить…", Need.NOTHING);
-    private final Command download = new Command("Скачать…", Need.DOCUMENT);
-    private final Command delete = new Command("Удалить", Need.DOCUMENT);
-    private final Command metadata = new Command("Свойства документа…", Need.DOCUMENT);
-    private final Command refresh = new Command("Обновить", Need.NOTHING);
-    private final Command classify = new Command("Классифицировать", Need.DOCUMENT);
-    private final Command extract = new Command("Извлечь поля", Need.DOCUMENT);
-    private final Command summarize = new Command("Суммаризация", Need.DOCUMENT);
-    private final Command showText = new Command("Показать текст", Need.DOCUMENT);
-    private final Command duplicates = new Command("Найти дубликаты", Need.NOTHING);
-    private final Command createReport = new Command("Создать отчёт (PDF)…", Need.DOCUMENT);
-    private final Command reports = new Command("Мои отчёты", Need.NOTHING);
-    private final Command downloadReport = new Command("Скачать отчёт…", Need.RESULT_ROW);
+    private final Command upload = new Command("Загрузить…", Need.NOTHING, "DOCUMENT_CREATE");
+    private final Command download = new Command("Скачать…", Need.DOCUMENT, "DOCUMENT_READ");
+    private final Command delete = new Command("Удалить", Need.DOCUMENT, "DOCUMENT_DELETE");
+    private final Command metadata = new Command("Свойства документа…", Need.DOCUMENT, "DOCUMENT_READ");
+    private final Command refresh = new Command("Обновить", Need.NOTHING, null);
+    private final Command classify = new Command("Классифицировать", Need.DOCUMENT, "BASIC_ANALYSIS");
+    private final Command extract = new Command("Извлечь поля", Need.DOCUMENT, "BASIC_ANALYSIS");
+    private final Command summarize = new Command("Суммаризация", Need.DOCUMENT, "BASIC_ANALYSIS");
+    private final Command showText = new Command("Показать текст", Need.DOCUMENT, "DOCUMENT_READ");
+    private final Command duplicates = new Command("Найти дубликаты", Need.NOTHING, "BASIC_ANALYSIS");
+    private final Command createReport = new Command("Создать отчёт (PDF)…", Need.DOCUMENT, "CREATE_REPORT");
+    private final Command reports = new Command("Мои отчёты", Need.NOTHING, "CREATE_REPORT");
+    private final Command downloadReport = new Command("Скачать отчёт…", Need.RESULT_ROW, "CREATE_REPORT");
     private final List<Command> commands = List.of(upload, download, delete, metadata, refresh, classify, extract,
             summarize, showText, duplicates, createReport, reports, downloadReport);
 
@@ -134,7 +143,10 @@ public class DocumentsView {
     private boolean busy;
     private boolean waiting;
 
-    public DocumentsView() {
+    private final Set<String> granted;
+
+    public DocumentsView(Set<String> granted) {
+        this.granted = granted;
         metadata.handler = this::showMetadata;
         root.setTop(buildToolbar());
         root.setCenter(buildContent());
@@ -152,14 +164,25 @@ public class DocumentsView {
         Button downloadButton = download.button();
         Button refreshButton = refresh.button();
 
-        analysisMenu.getItems().addAll(metadata.item(), new SeparatorMenuItem(), classify.item(), extract.item(), summarize.item(),
-                new SeparatorMenuItem(), showText.item(), duplicates.item());
-        reportsMenu.getItems().addAll(createReport.item(), new SeparatorMenuItem(), reports.item(), downloadReport.item());
+        fillMenu(analysisMenu, List.of(metadata), List.of(classify, extract, summarize), List.of(showText, duplicates));
+        fillMenu(reportsMenu, List.of(createReport), List.of(reports, downloadReport));
 
         ocrCheckBox.setTooltip(new Tooltip("Для PDF-сканов без текстового слоя. Работает медленнее обычного чтения."));
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        for (Button button : List.of(uploadButton, downloadButton, deleteButton)) {
+            button.setMinWidth(Toolbars.ACTION_BUTTON_WIDTH);
+        }
+        uploadButton.setVisible(upload.allowed(granted));
+        uploadButton.setManaged(upload.allowed(granted));
+        downloadButton.setVisible(download.allowed(granted));
+        downloadButton.setManaged(download.allowed(granted));
+        deleteButton.setVisible(delete.allowed(granted));
+        deleteButton.setManaged(delete.allowed(granted));
+        ocrCheckBox.setVisible(granted.contains("BASIC_ANALYSIS"));
+        ocrCheckBox.setManaged(granted.contains("BASIC_ANALYSIS"));
 
         HBox bar = new HBox(8, uploadButton, downloadButton, deleteButton, vertical(), analysisMenu, reportsMenu,
                 spacer, ocrCheckBox, vertical(), refreshButton);
@@ -167,6 +190,18 @@ public class DocumentsView {
         bar.setPadding(new Insets(10, 16, 10, 16));
 
         return new VBox(bar, new Separator());
+    }
+
+    @SafeVarargs
+    private void fillMenu(MenuButton menu, List<Command>... groups) {
+        for (List<Command> group : groups) {
+            List<Command> allowed = group.stream().filter(c -> c.allowed(granted)).toList();
+            if (allowed.isEmpty()) continue;
+            if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());
+            allowed.forEach(c -> menu.getItems().add(c.item()));
+        }
+        menu.setVisible(!menu.getItems().isEmpty());
+        menu.setManaged(!menu.getItems().isEmpty());
     }
 
     private static Separator vertical() {
@@ -283,7 +318,11 @@ public class DocumentsView {
         documentsTable.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.DELETE && !busy && selected().isPresent()) delete.handler.run();
         });
-        documentsTable.setContextMenu(new ContextMenu(download.item(), showText.item(), new SeparatorMenuItem(), delete.item()));
+        ContextMenu contextMenu = new ContextMenu();
+        for (Command command : List.of(download, showText, delete)) {
+            if (command.allowed(granted)) contextMenu.getItems().add(command.item());
+        }
+        documentsTable.setContextMenu(contextMenu);
     }
 
     private static Node placeholder(String title, String hint) {
@@ -389,6 +428,7 @@ public class DocumentsView {
                 grid.add(value, 1, i);
             }
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            Dialogs.attach(alert, root);
             alert.setTitle("Свойства документа");
             alert.setHeaderText(null);
             alert.getDialogPane().setContent(grid);
@@ -404,6 +444,7 @@ public class DocumentsView {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
                 "Удалить документ «" + document + "»? Действие необратимо.", ButtonType.OK, ButtonType.CANCEL);
         alert.setHeaderText(null);
+        Dialogs.attach(alert, root);
         return alert.showAndWait().filter(button -> button == ButtonType.OK).isPresent();
     }
 

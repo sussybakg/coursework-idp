@@ -56,8 +56,8 @@ public class DocumentMapper {
 	}
 
 	public DocumentDTO toDto(Document document) {
-		return new DocumentDTO(document.getOriginalFilename(), document.getFormat(), document.getSizeBytes(), document.getSha256(),
-			document.getStorageKey(), document.getStatus(), document.getUploadedAt().toString(), document.getDocTypeEntity().getTitle());
+		return new DocumentDTO(document.getOriginalFilename(), document.getFormat(), document.getSizeBytes(), document.getSha256(), document
+		    .getStorageKey(), document.getStatus(), document.getUploadedAt().toString(), document.getDocTypeEntity().getTitle());
 	}
 
 	public String documentToJson(DocumentDTO documentDTO) {

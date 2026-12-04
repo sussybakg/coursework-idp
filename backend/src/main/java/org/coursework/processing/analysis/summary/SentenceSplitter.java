@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
 
 final class SentenceSplitter {
 	private static final int MAX_LENGTH = 500;
-	private static final Set<String> ABBREVIATIONS = Set.of("ул", "г", "д", "стр", "кв", "ст", "п", "пп", "т", "руб", "коп", "им",
-			"обл", "тел", "пр", "пер", "корп", "оф", "тыс", "млн", "др", "см", "напр");
+	private static final Set<String> ABBREVIATIONS = Set.of("ул", "г", "д", "стр", "кв", "ст", "п", "пп", "т", "руб", "коп", "им", "обл", "тел", "пр", "пер",
+	    "корп", "оф", "тыс", "млн", "др", "см", "напр");
 	private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?])\\s+(?=[А-ЯA-Z0-9\"«])");
 	private static final Pattern LIST_NUMBER = Pattern.compile("^\\d+(?:\\.\\d+)*\\.?\\s+");
 	private static final Pattern SPACES = Pattern.compile("\\s+");
@@ -42,7 +42,8 @@ final class SentenceSplitter {
 				if (current.length() > 0 && endsSentence(current)) {
 					flush(result, current);
 				}
-				if (current.length() > 0) current.append(' ');
+				if (current.length() > 0)
+					current.append(' ');
 				current.append(line);
 			}
 		}
@@ -70,7 +71,8 @@ final class SentenceSplitter {
 		int start = 0;
 		while (matcher.find()) {
 			String chunk = paragraph.substring(start, matcher.start());
-			if (endsWithAbbreviationOrNumber(chunk)) continue;
+			if (endsWithAbbreviationOrNumber(chunk))
+				continue;
 			add(chunk, sentences);
 			start = matcher.end();
 		}
@@ -79,20 +81,24 @@ final class SentenceSplitter {
 
 	private static void add(String raw, List<String> sentences) {
 		String sentence = LIST_NUMBER.matcher(raw).replaceFirst("").strip();
-		if (sentence.isEmpty()) return;
+		if (sentence.isEmpty())
+			return;
 		if (sentence.length() <= MAX_LENGTH) {
 			sentences.add(sentence);
 			return;
 		}
 		for (String clause : CLAUSE_END.split(sentence)) {
-			if (!clause.isBlank()) sentences.add(clause.strip());
+			if (!clause.isBlank())
+				sentences.add(clause.strip());
 		}
 	}
 
 	private static boolean endsWithAbbreviationOrNumber(String chunk) {
-		if (!chunk.endsWith(".")) return false;
+		if (!chunk.endsWith("."))
+			return false;
 		String lastToken = chunk.substring(chunk.lastIndexOf(' ') + 1, chunk.length() - 1);
-		if (lastToken.matches("\\d+(\\.\\d+)*")) return true;
+		if (lastToken.matches("\\d+(\\.\\d+)*"))
+			return true;
 		return ABBREVIATIONS.contains(lastToken.toLowerCase(Locale.ROOT));
 	}
 }

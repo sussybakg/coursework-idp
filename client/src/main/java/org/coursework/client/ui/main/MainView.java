@@ -48,7 +48,13 @@ public class MainView {
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         root.setTop(header);
-        root.setCenter(tabs);
+        if (tabs.getTabs().isEmpty()) {
+            Label empty = new Label("Для вашей роли нет доступных разделов");
+            empty.setStyle("-fx-text-fill: -color-fg-muted;");
+            root.setCenter(empty);
+        } else {
+            root.setCenter(tabs);
+        }
         root.setBottom(statusLabel);
     }
 

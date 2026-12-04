@@ -21,24 +21,24 @@ public class TextRankSummarizer implements Summarizer {
 	private static final double DAMPING = 0.85;
 	private static final double DUPLICATE_SHARE = 0.75;
 
-	private static final Set<String> STOP_WORDS = Set.of("этот", "этого", "этой", "этом", "быть", "если", "когда", "который",
-			"которая", "которые", "также", "более", "очень", "может", "можно", "нужно", "через", "между", "после", "перед",
-			"того", "этих", "будет", "были", "было", "была", "есть", "для", "как", "что", "или", "при", "все", "его", "они",
-			"она", "оно", "где", "чем", "так", "это");
+	private static final Set<String> STOP_WORDS = Set.of("этот", "этого", "этой", "этом", "быть", "если", "когда", "который", "которая", "которые", "также",
+	    "более", "очень", "может", "можно", "нужно", "через", "между", "после", "перед", "того", "этих", "будет", "были", "было", "была", "есть", "для", "как",
+	    "что", "или", "при", "все", "его", "они", "она", "оно", "где", "чем", "так", "это");
 	private static final Pattern CAPTION = Pattern.compile("^(?:Рисунок|Рис\\.|Таблица|Табл\\.|Листинг|Формат:)", Pattern.CASE_INSENSITIVE);
-	private static final Pattern DEPENDS_ON_PREVIOUS = Pattern.compile(
-			"^(?:Они|Он|Она|Оно|Это|Эти|Этот|Эта|Такие|Также|Однако|Поэтому|Тогда|Затем|Кроме|Данн\\p{L}+|Указанн\\p{L}+)\\b");
-	private static final Pattern CODE = Pattern.compile(
-			"[{}\\[\\]<>;=@#$\\\\_*^~`].*[{}\\[\\]<>;=@#$\\\\_*^~`]|\\b(?:function|var|return|public|private|class|import|void|px|http|https|www)\\b"
-					+ "|\\w\\(\\)|\\b[a-z]+[A-Z]\\w*\\(|\\b\\w+\\.\\w+\\(|\\bassert\\w*\\(|://|\\.(?:css|js|html|java|xml)\\b",
-			Pattern.CASE_INSENSITIVE);
+	private static final Pattern DEPENDS_ON_PREVIOUS = Pattern
+	    .compile("^(?:Они|Он|Она|Оно|Это|Эти|Этот|Эта|Такие|Также|Однако|Поэтому|Тогда|Затем|Кроме|Данн\\p{L}+|Указанн\\p{L}+)\\b");
+	private static final Pattern CODE = Pattern
+	    .compile("[{}\\[\\]<>;=@#$\\\\_*^~`].*[{}\\[\\]<>;=@#$\\\\_*^~`]|\\b(?:function|var|return|public|private|class|import|void|px|http|https|www)\\b"
+	        + "|\\w\\(\\)|\\b[a-z]+[A-Z]\\w*\\(|\\b\\w+\\.\\w+\\(|\\bassert\\w*\\(|://|\\.(?:css|js|html|java|xml)\\b", Pattern.CASE_INSENSITIVE);
 
 	@Override
 	public String summarize(String text, List<ExtractedField> fields, int maxSentences) {
-		if (text == null || text.isBlank() || maxSentences <= 0) return "";
+		if (text == null || text.isBlank() || maxSentences <= 0)
+			return "";
 
 		List<String> candidates = pickCandidates(text);
-		if (candidates.isEmpty()) return fallback(text, fields);
+		if (candidates.isEmpty())
+			return fallback(text, fields);
 
 		List<Set<String>> words = candidates.stream().map(TextRankSummarizer::significantWords).toList();
 		double[] rank = textRank(words);
@@ -48,7 +48,8 @@ public class TextRankSummarizer implements Summarizer {
 		}
 
 		List<Integer> chosen = chooseByParts(candidates, score, Math.min(maxSentences, candidates.size()));
-		if (chosen.isEmpty()) return fallback(text, fields);
+		if (chosen.isEmpty())
+			return fallback(text, fields);
 		return chosen.stream().sorted().map(i -> withEnding(candidates.get(i))).collect(Collectors.joining(" "));
 	}
 
@@ -56,7 +57,8 @@ public class TextRankSummarizer implements Summarizer {
 		boolean russian = cyrillicShare(text) >= 0.5;
 		List<String> result = new ArrayList<>();
 		for (String sentence : SentenceSplitter.split(text)) {
-			if (result.size() >= MAX_CANDIDATES) break;
+			if (result.size() >= MAX_CANDIDATES)
+				break;
 			if (isUsable(sentence, russian) && significantWords(sentence).size() >= MIN_WORDS) {
 				result.add(sentence);
 			}
@@ -65,10 +67,14 @@ public class TextRankSummarizer implements Summarizer {
 	}
 
 	private static boolean isUsable(String s, boolean russianDocument) {
-		if (s.length() < MIN_LENGTH || s.length() > MAX_LENGTH) return false;
-		if (s.indexOf('|') >= 0 || s.charAt(0) == '(' || s.startsWith("№")) return false;
-		if (CAPTION.matcher(s).find() || CODE.matcher(s).find()) return false;
-		if (russianDocument && cyrillicShare(s) < 0.5) return false;
+		if (s.length() < MIN_LENGTH || s.length() > MAX_LENGTH)
+			return false;
+		if (s.indexOf('|') >= 0 || s.charAt(0) == '(' || s.startsWith("№"))
+			return false;
+		if (CAPTION.matcher(s).find() || CODE.matcher(s).find())
+			return false;
+		if (russianDocument && cyrillicShare(s) < 0.5)
+			return false;
 		long visible = s.chars().filter(c -> !Character.isWhitespace(c)).count();
 		long letters = s.chars().filter(Character::isLetter).count();
 		long digits = s.chars().filter(Character::isDigit).count();
@@ -77,9 +83,12 @@ public class TextRankSummarizer implements Summarizer {
 
 	private static double bonus(String sentence) {
 		double bonus = 0;
-		if (sentence.length() >= 40 && sentence.length() <= 250) bonus += 0.5;
-		if (Character.isLowerCase(sentence.charAt(0))) bonus -= 1;
-		if (DEPENDS_ON_PREVIOUS.matcher(sentence).find()) bonus -= 4;
+		if (sentence.length() >= 40 && sentence.length() <= 250)
+			bonus += 0.5;
+		if (Character.isLowerCase(sentence.charAt(0)))
+			bonus -= 1;
+		if (DEPENDS_ON_PREVIOUS.matcher(sentence).find())
+			bonus -= 4;
 		return bonus;
 	}
 
@@ -90,16 +99,21 @@ public class TextRankSummarizer implements Summarizer {
 			int to = (part + 1) * sentences.size() / count;
 			int best = -1;
 			for (int i = from; i < to; i++) {
-				if (!duplicatesChosen(sentences, chosen, i) && (best < 0 || score[i] > score[best])) best = i;
+				if (!duplicatesChosen(sentences, chosen, i) && (best < 0 || score[i] > score[best]))
+					best = i;
 			}
-			if (best >= 0) chosen.add(best);
+			if (best >= 0)
+				chosen.add(best);
 		}
 		List<Integer> byScore = new ArrayList<>();
-		for (int i = 0; i < score.length; i++) byScore.add(i);
+		for (int i = 0; i < score.length; i++)
+			byScore.add(i);
 		byScore.sort((a, b) -> Double.compare(score[b], score[a]));
 		for (int i : byScore) {
-			if (chosen.size() >= count) break;
-			if (!chosen.contains(i) && !duplicatesChosen(sentences, chosen, i)) chosen.add(i);
+			if (chosen.size() >= count)
+				break;
+			if (!chosen.contains(i) && !duplicatesChosen(sentences, chosen, i))
+				chosen.add(i);
 		}
 		return chosen;
 	}
@@ -109,7 +123,8 @@ public class TextRankSummarizer implements Summarizer {
 		for (int other : chosen) {
 			Set<String> common = new HashSet<>(words);
 			common.retainAll(significantWords(sentences.get(other)));
-			if (common.size() >= DUPLICATE_SHARE * Math.min(words.size(), significantWords(sentences.get(other)).size())) return true;
+			if (common.size() >= DUPLICATE_SHARE * Math.min(words.size(), significantWords(sentences.get(other)).size()))
+				return true;
 		}
 		return false;
 	}
@@ -132,7 +147,8 @@ public class TextRankSummarizer implements Summarizer {
 			for (int j = i + 1; j < n; j++) {
 				Set<String> common = new HashSet<>(words.get(i));
 				common.retainAll(words.get(j));
-				if (common.isEmpty()) continue;
+				if (common.isEmpty())
+					continue;
 				double w = common.size() / (Math.log(words.get(i).size() + 1) + Math.log(words.get(j).size() + 1));
 				weight[i][j] = w;
 				weight[j][i] = w;
@@ -147,14 +163,16 @@ public class TextRankSummarizer implements Summarizer {
 			for (int i = 0; i < n; i++) {
 				double sum = 0;
 				for (int j = 0; j < n; j++) {
-					if (weight[j][i] > 0) sum += weight[j][i] / total[j] * rank[j];
+					if (weight[j][i] > 0)
+						sum += weight[j][i] / total[j] * rank[j];
 				}
 				next[i] = (1 - DAMPING) / n + DAMPING * sum;
 			}
 			rank = next;
 		}
 		double max = Arrays.stream(rank).max().orElse(1);
-		for (int i = 0; i < n; i++) rank[i] /= max;
+		for (int i = 0; i < n; i++)
+			rank[i] /= max;
 		return rank;
 	}
 
@@ -170,10 +188,12 @@ public class TextRankSummarizer implements Summarizer {
 		List<String> facts = new ArrayList<>();
 		for (FieldType type : FieldType.values()) {
 			List<String> values = fields.stream().filter(f -> f.type() == type).map(ExtractedField::value).distinct().limit(3).toList();
-			if (!values.isEmpty()) facts.add(type.name() + ": " + String.join(", ", values));
+			if (!values.isEmpty())
+				facts.add(type.name() + ": " + String.join(", ", values));
 		}
 		if (!facts.isEmpty()) {
-			if (result.length() > 0) result.append(' ');
+			if (result.length() > 0)
+				result.append(' ');
 			result.append("Найдено: ").append(String.join("; ", facts)).append('.');
 		}
 		return result.toString();
