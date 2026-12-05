@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-coursework_idp}
+      POSTGRES_USER: ${DB_USERNAME:-idp_server}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?задайте DB_PASSWORD в .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-idp_server} -d ${DB_NAME:-coursework_idp}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-coursework_idp}
+      DB_USERNAME: ${DB_USERNAME:-idp_server}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DEFAULT_USERNAME: ${DEFAULT_USERNAME:-admin}
+      DEFAULT_PASSWORD: ${DEFAULT_PASSWORD:?задайте DEFAULT_PASSWORD в .env}
+      MAX_USERS: ${MAX_USERS:-5}
+      SO_TIMEOUT: ${SO_TIMEOUT:-300000}
+      HIBERNATE_SHOW_SQL: ${HIBERNATE_SHOW_SQL:-false}
+      SERVER_PORT: ${SERVER_PORT:-6666}
+    ports:
+      - "${SERVER_PORT:-6666}:${SERVER_PORT:-6666}"
+    volumes:
+      - server-data:/data
+
+volumes:
+  db-data:
+  server-data:

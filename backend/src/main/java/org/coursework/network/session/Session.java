@@ -13,6 +13,7 @@ import org.coursework.model.dto.user.Principal;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.dispatch.RequestDispatcher;
+import org.coursework.network.protocol.Operation;
 import org.coursework.network.protocol.Request;
 import org.coursework.network.protocol.Response;
 
@@ -41,8 +42,9 @@ public class Session implements Runnable, AutoCloseable {
 			while (isRunning) {
 				try {
 					Request request = (Request) input.readObject();
-					RequestContext context = RequestContext.from(currentUser);
 					if (request != null) {
+						RequestContext context = request.operation() == Operation.GET_USER_LIST
+						    ? new RequestContext(currentUser, sessionListener.activeUserIds()) : RequestContext.from(currentUser);
 						DispatchResult dispatchResult = requestDispatcher.dispatch(request, context);
 						applySessionChange(dispatchResult.sessionChange());
 						writeObjectToStream(output, dispatchResult.response());

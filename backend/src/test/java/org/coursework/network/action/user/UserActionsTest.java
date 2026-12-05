@@ -73,7 +73,9 @@ class UserActionsTest {
 	@Test
 	@DisplayName("ListUsersAction: возвращает JSON из mapper")
 	void listUsers() {
-		when(userService.findAll()).thenReturn(List.of(new UserDTO(1, "admin", "ADMIN")));
+		String lastLogin = "2026-12-06T09:30:00Z";
+		when(userService.findAll()).thenReturn(List.of(
+		    new UserDTO(1, "admin", "ADMIN", null, lastLogin), new UserDTO(2, "bob", "USER")));
 		when(userMapper.usersToJson(any())).thenReturn("[\"json\"]");
 		ListUsersAction action = new ListUsersAction(userService, userMapper);
 
@@ -81,6 +83,8 @@ class UserActionsTest {
 
 		assertTrue(result.response().success());
 		assertEquals("[\"json\"]", result.response().data());
+		verify(userMapper).usersToJson(List.of(
+		    new UserDTO(1, "admin", "ADMIN", true, lastLogin), new UserDTO(2, "bob", "USER", false, null)));
 		assertEquals(Permission.USER_MANAGE, action.getPermission());
 	}
 
@@ -184,6 +188,7 @@ class UserActionsTest {
 		assertTrue(result.response().success());
 		assertInstanceOf(SessionChange.Authenticate.class, result.sessionChange());
 		assertTrue(result.response().data().contains("DOCUMENT_READ"));
+		verify(userService).recordLogin(BOB.id());
 		assertEquals(Permission.LOGIN_LOGOUT_DISCONNECT, action.getPermission());
 	}
 

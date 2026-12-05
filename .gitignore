@@ -26,12 +26,12 @@ backend/target/
 
 # ---- Runtime ----
 .env
-logs/
-**/logs/
-uploads/
-**/uploads/
-reports/
-**/reports/
+/logs/
+/reports/
+/uploads/
+backend/logs/
+backend/uploads/
+backend/reports/
 *.log
 
 # ---- OS ----

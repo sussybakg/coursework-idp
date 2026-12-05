@@ -19,6 +19,7 @@ public class UserManagementPresenter {
         this.call = new NetworkCall(executor, navigator, view::setBusy, view::showError);
         view.onAdd(this::add);
         view.onEdit(this::edit);
+        view.onReset(this::reset);
         view.onDelete(this::delete);
         view.onRefresh(this::refresh);
         refresh();
@@ -58,6 +59,11 @@ public class UserManagementPresenter {
             call.run(() -> userApi.update(selected.username(), renamed ? change.username() : null, roleChanged ? change.role() : null, change.password()),
                     result -> afterChange(result));
         });
+    }
+
+    private void reset() {
+        view.selectedUser().ifPresent(user -> view.promptReset(user.username()).ifPresent(password ->
+                call.run(() -> userApi.update(user.username(), null, null, password), this::afterChange)));
     }
 
     private void delete() {

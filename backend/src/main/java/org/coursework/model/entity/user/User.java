@@ -3,11 +3,11 @@ package org.coursework.model.entity.user;
 import static jakarta.persistence.FetchType.EAGER;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 import lombok.*;
 import org.coursework.model.enums.user.Role;
 
 @Getter
-@AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "users")
@@ -26,6 +26,14 @@ public class User {
 	@ManyToOne(fetch = EAGER, optional = false)
 	@JoinColumn(name = "role_id")
 	private RoleEntity roleEntity;
+
+	@Column(name = "last_login")
+	private Instant lastLogin;
+
+	public User(long id, String username, String hashedPassword, RoleEntity roleEntity) {
+		this(username, hashedPassword, roleEntity);
+		this.id = id;
+	}
 
 	@Builder
 	public User(@NonNull String username, @NonNull String hashedPassword, @NonNull RoleEntity roleEntity) {

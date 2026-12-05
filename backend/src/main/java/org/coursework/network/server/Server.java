@@ -90,6 +90,12 @@ public class Server implements SessionListener {
 	}
 
 	@Override
+	public Set<Long> activeUserIds() {
+		return activeSessions.stream().map(Session::getCurrentUser).filter(java.util.Objects::nonNull)
+		    .map(Principal::id).collect(java.util.stream.Collectors.toUnmodifiableSet());
+	}
+
+	@Override
 	public void onSessionClose(Session session) {
 		activeSessions.remove(session);
 	}

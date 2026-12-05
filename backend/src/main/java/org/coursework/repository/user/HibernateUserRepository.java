@@ -1,6 +1,7 @@
 package org.coursework.repository.user;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.coursework.exception.ServerException;
@@ -126,6 +127,17 @@ public class HibernateUserRepository implements UserRepository {
 			throw e;
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка изменения пользователя", e);
+		}
+	}
+
+	@Override
+	public void recordLogin(long id) {
+		try {
+			sessionFactory.inTransaction(session -> session.createMutationQuery(
+			    "update User set lastLogin = :time where id = :id and (lastLogin is null or lastLogin < :time)")
+			    .setParameter("id", id).setParameter("time", Instant.now()).executeUpdate());
+		} catch (Exception e) {
+			throw new RepositoryException("Не удалось сохранить время входа", e);
 		}
 	}
 

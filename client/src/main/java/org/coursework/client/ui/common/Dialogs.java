@@ -9,6 +9,8 @@ public final class Dialogs {
     private Dialogs() {}
 
     public static <T> Dialog<T> attach(Dialog<T> dialog, Node anchor) {
+        var stylesheet = Dialogs.class.getResource("/org/coursework/client/review.css");
+        if (stylesheet != null) dialog.getDialogPane().getStylesheets().add(stylesheet.toExternalForm());
         Window owner = anchor.getScene() == null ? null : anchor.getScene().getWindow();
         if (owner == null) return dialog;
         dialog.initOwner(owner);

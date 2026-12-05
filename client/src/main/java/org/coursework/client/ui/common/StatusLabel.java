@@ -1,6 +1,5 @@
 package org.coursework.client.ui.common;
 
-import javafx.geometry.Insets;
 import javafx.scene.control.Label;
 
 public class StatusLabel extends Label {
@@ -10,25 +9,16 @@ public class StatusLabel extends Label {
         managedProperty().bind(visibleProperty());
     }
 
-    public StatusLabel(Insets padding) {
-        this();
-        setPadding(padding);
-    }
-
     public void showInfo(String message) {
-        show(message, "-color-success-fg");
+        show(message, "muted");
     }
 
     public void showError(String message) {
-        show(message, "-color-danger-fg");
-    }
-
-    public void showNeutral(String message) {
-        show(message, "-color-fg-muted");
+        show(message, "error-text");
     }
 
     private void show(String message, String color) {
-        setStyle("-fx-text-fill: " + color + ";");
+        getStyleClass().setAll("label", "meta", color);
         setText(message);
     }
 }

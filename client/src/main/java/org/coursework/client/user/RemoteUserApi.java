@@ -55,7 +55,9 @@ public class RemoteUserApi implements UserApi {
         List<UserInfo> users = new java.util.ArrayList<>();
         try {
             for (tools.jackson.databind.JsonNode item : new tools.jackson.databind.ObjectMapper().readTree(json)) {
-                users.add(new UserInfo(item.path("id").asLong(0), item.path("username").asString(""), item.path("role").asString("")));
+                users.add(new UserInfo(item.path("id").asLong(0), item.path("username").asString(""),
+                        item.path("role").asString(""), item.path("active").isBoolean() ? item.path("active").asBoolean() : null,
+                        item.path("lastLogin").asString("")));
             }
         } catch (Exception e) {
             throw new IllegalArgumentException("не удалось разобрать список пользователей", e);

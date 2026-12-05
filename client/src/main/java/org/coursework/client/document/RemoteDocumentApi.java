@@ -118,6 +118,11 @@ public class RemoteDocumentApi implements DocumentApi {
     }
 
     @Override
+    public OperationResult deleteReport(long reportId) {
+        return OperationResult.from(connection.send(Operation.DELETE_REPORT, JsonObject.of(Map.of("id", reportId))));
+    }
+
+    @Override
     public DownloadResult exportReport(long reportId) {
         Response response = connection.send(Operation.EXPORT, JsonObject.of(Map.of("id", reportId)));
         if (!response.success()) return DownloadResult.failure(response.message());

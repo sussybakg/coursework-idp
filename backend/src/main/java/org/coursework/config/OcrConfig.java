@@ -28,7 +28,7 @@ public record OcrConfig(float dropScore, int recH, int recMinW, List<Float> recM
 		                Double::parseDouble), EnvReader.read("MIN_SIZE", "3", Double::parseDouble), EnvReader.read("MAX_CANDIDATES", "1000",
 		                    Integer::parseInt), EnvReader.read("DET_MEAN", "0.485,0.456,0.406", EnvReader::toFloatList), EnvReader.read("DET_STD",
 		                        "0.229,0.224,0.225",
-		                        EnvReader::toFloatList), EnvReader.read("DET_PATH", "ocr_models/det.onnx", EnvReader::toPath), EnvReader.read("REC_PATH",
-		                            "ocr_models/rec.onnx", EnvReader::toPath), EnvReader.read("DICT_PATH", "ocr_models/dict.txt", EnvReader::toPath));
+		                        EnvReader::toFloatList), EnvReader.read("DET_PATH", "backend/ocr_models/det.onnx", EnvReader::toPath), EnvReader.read("REC_PATH",
+		                            "backend/ocr_models/rec.onnx", EnvReader::toPath), EnvReader.read("DICT_PATH", "backend/ocr_models/dict.txt", EnvReader::toPath));
 	}
 }

@@ -12,6 +12,7 @@ public final class Labels {
             Map.entry("filename", "Файл"),
             Map.entry("name", "Название"),
             Map.entry("field", "Поле"),
+            Map.entry("label", "Название"),
             Map.entry("type", "Тип"),
             Map.entry("fieldType", "Тип поля"),
             Map.entry("docType", "Тип документа"),

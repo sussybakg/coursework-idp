@@ -16,5 +16,7 @@ public interface UserRepository {
 
 	User update(String username, String newUsername, Role role, String hashedPassword);
 
+	void recordLogin(long id);
+
 	void ensureDefaultAdmin();
 }

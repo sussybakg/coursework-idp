@@ -43,6 +43,7 @@ public class LoginAction implements Action {
 		if (context.isAuthenticated() && context.principal().id() != principal.id()) {
 			throw new UserAlreadyLoggedInException("Не удалось выполнить вход: пользователь уже авторизован");
 		}
+		userService.recordLogin(principal.id());
 		log.info("Успешный вход в аккаунт с username = {}", credentials.username());
 		String granted = permissions.getPermissions(principal.role()).stream().map(p -> "\"" + p.name() + "\"").sorted().collect(Collectors.joining(","));
 		return DispatchResult.withChange(request, "Успешный логин", "{\"permissions\":[" + granted + "]}", new SessionChange.Authenticate(principal));

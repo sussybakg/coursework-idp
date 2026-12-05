@@ -9,7 +9,7 @@ public interface DocumentApi {
     OperationResult upload(Path file);
 
     List<DocumentInfo> list();
-
+    default Path localPath(String storageKey) { return null; }
     DownloadResult download(String storageKey);
 
     OperationResult delete(String storageKey);
@@ -31,6 +31,7 @@ public interface DocumentApi {
     OperationResult createReport(String storageKey, boolean ocr);
 
     OperationResult listReports();
+    OperationResult deleteReport(long reportId);
 
     DownloadResult exportReport(long reportId);
 }

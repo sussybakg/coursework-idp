@@ -27,9 +27,9 @@ public class LoginView {
 
     public LoginView() {
         Label title = new Label("Добро пожаловать");
-        title.setStyle("-fx-font-size: 22px; -fx-font-weight: bold;");
+        title.getStyleClass().add("heading");
         Label subtitle = new Label("Войдите, чтобы работать с документами");
-        subtitle.setStyle("-fx-text-fill: -color-fg-muted;");
+        subtitle.getStyleClass().add("muted");
 
         usernameField.setPromptText("Введите логин");
         passwordField.setPromptText("Введите пароль");
@@ -39,7 +39,7 @@ public class LoginView {
         passwordField.setOnAction(e -> loginButton.fire());
 
         loginButton.setDefaultButton(true);
-        loginButton.getStyleClass().add("accent");
+        loginButton.getStyleClass().add("primary");
         loginButton.setMaxWidth(Double.MAX_VALUE);
         loginButton.setPrefHeight(38);
 
@@ -52,15 +52,11 @@ public class LoginView {
 
         VBox card = new VBox(6, header, spacer(14), fieldLabel("Логин"), usernameField, spacer(4),
                 fieldLabel("Пароль"), passwordField, spacer(12), loginButton, statusLabel);
-        card.setPadding(new Insets(32));
+        card.getStyleClass().addAll("card", "login-card");
         card.setMaxWidth(380);
         card.setMaxHeight(Region.USE_PREF_SIZE);
-        card.setStyle("-fx-background-color: -color-bg-default; -fx-background-radius: 14;"
-                + "-fx-border-color: -color-border-default; -fx-border-radius: 14;"
-                + "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 28, 0, 0, 8);");
 
         root.setPadding(new Insets(24));
-        root.setStyle("-fx-background-color: -color-bg-subtle;");
         root.getChildren().add(card);
         root.setAlignment(Pos.CENTER);
 
@@ -69,7 +65,7 @@ public class LoginView {
 
     private static Label fieldLabel(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: -color-fg-muted;");
+        label.getStyleClass().addAll("meta", "strong");
         return label;
     }
 

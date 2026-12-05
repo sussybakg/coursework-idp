@@ -1,520 +1,422 @@
 package org.coursework.client.ui.documents;
 
-import java.io.File;
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
-
-import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
-import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBase;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.MenuButton;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.ProgressBar;
-import javafx.scene.control.Separator;
-import javafx.scene.control.SeparatorMenuItem;
-import org.coursework.client.ui.common.Dialogs;
-import org.coursework.client.ui.common.Toolbars;
-import javafx.scene.control.SplitPane;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
-
 import org.coursework.client.document.DocumentInfo;
 import org.coursework.client.table.TableData;
-import org.coursework.client.ui.common.StatusLabel;
+import org.coursework.client.ui.common.PageState;
 
-@SuppressWarnings("deprecation")
-public class DocumentsView {
-    private static final String RESULT_TITLE = "Результат анализа";
-    private static final String TEXT_TITLE = "Текст документа";
+import static org.coursework.client.ui.common.ReviewUi.*;
 
-    private static final double RESULT_COLUMN_MIN_WIDTH = 120;
-
-    private enum Need { NOTHING, DOCUMENT, RESULT_ROW }
-
-    private static final class Command {
-        private final String text;
-        private final Need need;
-        private final String permission;
-        private final List<ButtonBase> buttons = new ArrayList<>();
-        private final List<MenuItem> items = new ArrayList<>();
-        private Runnable handler = () -> { };
-
-        Command(String text, Need need, String permission) {
-            this.text = text;
-            this.need = need;
-            this.permission = permission;
-        }
-
-        boolean allowed(Set<String> granted) {
-            return permission == null || granted.contains(permission);
-        }
-
-        Button button() {
-            Button button = new Button(text);
-            button.setOnAction(e -> handler.run());
-            buttons.add(button);
-            return button;
-        }
-
-        MenuItem item() {
-            MenuItem item = new MenuItem(text);
-            item.setOnAction(e -> handler.run());
-            items.add(item);
-            return item;
-        }
-
-        void setDisabled(boolean disabled) {
-            buttons.forEach(b -> b.setDisable(disabled));
-            items.forEach(i -> i.setDisable(disabled));
-        }
-    }
-
-    private final Command upload = new Command("Загрузить…", Need.NOTHING, "DOCUMENT_CREATE");
-    private final Command download = new Command("Скачать…", Need.DOCUMENT, "DOCUMENT_READ");
-    private final Command delete = new Command("Удалить", Need.DOCUMENT, "DOCUMENT_DELETE");
-    private final Command metadata = new Command("Свойства документа…", Need.DOCUMENT, "DOCUMENT_READ");
-    private final Command refresh = new Command("Обновить", Need.NOTHING, null);
-    private final Command classify = new Command("Классифицировать", Need.DOCUMENT, "BASIC_ANALYSIS");
-    private final Command extract = new Command("Извлечь поля", Need.DOCUMENT, "BASIC_ANALYSIS");
-    private final Command summarize = new Command("Суммаризация", Need.DOCUMENT, "BASIC_ANALYSIS");
-    private final Command showText = new Command("Показать текст", Need.DOCUMENT, "DOCUMENT_READ");
-    private final Command duplicates = new Command("Найти дубликаты", Need.NOTHING, "BASIC_ANALYSIS");
-    private final Command createReport = new Command("Создать отчёт (PDF)…", Need.DOCUMENT, "CREATE_REPORT");
-    private final Command reports = new Command("Мои отчёты", Need.NOTHING, "CREATE_REPORT");
-    private final Command downloadReport = new Command("Скачать отчёт…", Need.RESULT_ROW, "CREATE_REPORT");
-    private final List<Command> commands = List.of(upload, download, delete, metadata, refresh, classify, extract,
-            summarize, showText, duplicates, createReport, reports, downloadReport);
-
-    private final MenuButton analysisMenu = new MenuButton("Анализ");
-    private final MenuButton reportsMenu = new MenuButton("Отчёты");
-    private final CheckBox ocrCheckBox = new CheckBox("Распознавать через OCR");
-
-    private final ObservableList<DocumentInfo> allDocuments = FXCollections.observableArrayList();
-    private final FilteredList<DocumentInfo> visibleDocuments = new FilteredList<>(allDocuments, d -> true);
-    private final TextField filterField = new TextField();
-    private final Label countLabel = new Label();
-    private final TableView<DocumentInfo> documentsTable = new TableView<>(visibleDocuments);
-
-    private final TabPane detailTabs = new TabPane();
-    private final Tab resultTab = new Tab("Результат");
-    private final Tab textTab = new Tab("Текст");
-    private final Label resultTitle = new Label(RESULT_TITLE);
-    private final TableView<List<String>> resultTable = new TableView<>();
-    private final Label textTitle = new Label(TEXT_TITLE);
-    private final TextArea textArea = new TextArea();
-
-    private final StatusLabel statusLabel = new StatusLabel();
-    private final ProgressBar progress = new ProgressBar(ProgressBar.INDETERMINATE_PROGRESS);
+public final class DocumentsView {
     private final BorderPane root = new BorderPane();
+    private final PageState state = new PageState();
+    private final ObservableList<DocumentInfo> all = FXCollections.observableArrayList();
+    private final ObservableList<DocumentInfo> documents = FXCollections.unmodifiableObservableList(all);
+    private final FilteredList<DocumentInfo> filtered = new FilteredList<>(all);
+    private final ListView<DocumentInfo> list = new ListView<>(filtered);
+    private final Label count = label("", "meta");
+    private final TextField search = search("Поиск по названию");
+    private final StackPane preview = new StackPane();
+    private final HBox fileHeading = row();
+    private final ProgressIndicator progress = new ProgressIndicator();
+    private final StackPane detail = new StackPane();
+    private final VBox resultPane = new VBox(16);
+    private final Label[] values = { new Label(), new Label(), new Label(), new Label() };
+    private final VBox result = new VBox(6);
+    private final Label notification = label("", "meta");
+    private final CheckBox ocr = new CheckBox("Распознавать через OCR");
+    private final TextArea extractedText = new TextArea();
+    private final ToggleButton resultTab = new ToggleButton("Результат");
+    private final ToggleButton textTab = new ToggleButton("Текст");
+    final Button report = button("Отчёт", "secondary");
+    final Button open = button("Открыть", "ghost");
+    final Button upload = button("Загрузить…", "primary");
+    final Button analyzeRight = button("Анализировать", "primary");
+    private final Set<String> permissions;
+    private final boolean allowOcr;
+    private Runnable retryPreview = () -> {};
     private boolean busy;
-    private boolean waiting;
+    private boolean reading;
 
-    private final Set<String> granted;
-
-    public DocumentsView(Set<String> granted) {
-        this.granted = granted;
-        metadata.handler = this::showMetadata;
-        root.setTop(buildToolbar());
-        root.setCenter(buildContent());
-        root.setBottom(buildStatusBar());
-        wireInteractions();
-        updateCount();
-        updateEnabled();
-    }
-
-    private Node buildToolbar() {
-        Button uploadButton = upload.button();
-        uploadButton.getStyleClass().add("accent");
-        Button deleteButton = delete.button();
-        deleteButton.getStyleClass().addAll("button-outlined", "danger");
-        Button downloadButton = download.button();
-        Button refreshButton = refresh.button();
-
-        fillMenu(analysisMenu, List.of(metadata), List.of(classify, extract, summarize), List.of(showText, duplicates));
-        fillMenu(reportsMenu, List.of(createReport), List.of(reports, downloadReport));
-
-        ocrCheckBox.setTooltip(new Tooltip("Для PDF-сканов без текстового слоя. Работает медленнее обычного чтения."));
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        for (Button button : List.of(uploadButton, downloadButton, deleteButton)) {
-            button.setMinWidth(Toolbars.ACTION_BUTTON_WIDTH);
-        }
-        uploadButton.setVisible(upload.allowed(granted));
-        uploadButton.setManaged(upload.allowed(granted));
-        downloadButton.setVisible(download.allowed(granted));
-        downloadButton.setManaged(download.allowed(granted));
-        deleteButton.setVisible(delete.allowed(granted));
-        deleteButton.setManaged(delete.allowed(granted));
-        ocrCheckBox.setVisible(granted.contains("BASIC_ANALYSIS"));
-        ocrCheckBox.setManaged(granted.contains("BASIC_ANALYSIS"));
-
-        HBox bar = new HBox(8, uploadButton, downloadButton, deleteButton, vertical(), analysisMenu, reportsMenu,
-                spacer, ocrCheckBox, vertical(), refreshButton);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(10, 16, 10, 16));
-
-        return new VBox(bar, new Separator());
-    }
-
-    @SafeVarargs
-    private void fillMenu(MenuButton menu, List<Command>... groups) {
-        for (List<Command> group : groups) {
-            List<Command> allowed = group.stream().filter(c -> c.allowed(granted)).toList();
-            if (allowed.isEmpty()) continue;
-            if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());
-            allowed.forEach(c -> menu.getItems().add(c.item()));
-        }
-        menu.setVisible(!menu.getItems().isEmpty());
-        menu.setManaged(!menu.getItems().isEmpty());
-    }
-
-    private static Separator vertical() {
-        Separator separator = new Separator(Orientation.VERTICAL);
-        separator.setPadding(new Insets(2, 4, 2, 4));
-        return separator;
-    }
-
-    private Node buildContent() {
-        documentsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        documentsTable.getColumns().add(documentColumn("Файл", d -> d.filename().isEmpty() ? "—" : d.filename()));
-        documentsTable.getColumns().add(documentColumn("Формат", DocumentInfo::format));
-        documentsTable.getColumns().add(documentColumn("Размер", DocumentInfo::sizeText));
-        documentsTable.getColumns().get(0).setPrefWidth(240);
-        documentsTable.getColumns().get(1).setPrefWidth(70);
-        documentsTable.getColumns().get(2).setPrefWidth(80);
-        documentsTable.getColumns().get(0).setMinWidth(160);
-        documentsTable.getColumns().get(1).setMinWidth(70);
-        documentsTable.getColumns().get(2).setMinWidth(80);
-        documentsTable.setPlaceholder(placeholder("Документов нет", "Нажмите «Загрузить…», чтобы добавить первый"));
-
-        filterField.setPromptText("Поиск по названию");
-        HBox.setHgrow(filterField, Priority.ALWAYS);
-        Label heading = new Label("Документы");
-        heading.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
-        countLabel.setStyle("-fx-text-fill: -color-fg-muted;");
-        Region grow = new Region();
-        HBox.setHgrow(grow, Priority.ALWAYS);
-        HBox titleRow = new HBox(8, heading, grow, countLabel);
-        titleRow.setAlignment(Pos.CENTER_LEFT);
-
-        VBox left = new VBox(8, titleRow, filterField, documentsTable);
-        VBox.setVgrow(documentsTable, Priority.ALWAYS);
-        left.setPadding(new Insets(12, 8, 12, 16));
-        left.setMinWidth(300);
-
-        resultTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        resultTable.setPlaceholder(placeholder("Здесь появится результат",
-                "Выберите документ и запустите анализ в меню «Анализ»"));
-        resultTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
-        VBox resultBox = new VBox(8, resultTitle, resultTable);
-        VBox.setVgrow(resultTable, Priority.ALWAYS);
-        resultBox.setPadding(new Insets(12, 0, 0, 0));
-        resultTab.setContent(resultBox);
-
-        textArea.setEditable(false);
-        textArea.setWrapText(true);
-        textArea.setPromptText("Выберите документ и нажмите «Показать текст» в меню «Анализ» или дважды щёлкните по документу");
-        textTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
-        Button copyButton = new Button("Копировать");
-        copyButton.getStyleClass().add("flat");
-        copyButton.disableProperty().bind(textArea.textProperty().isEmpty());
-        copyButton.setOnAction(e -> {
-            ClipboardContent content = new ClipboardContent();
-            content.putString(textArea.getText());
-            Clipboard.getSystemClipboard().setContent(content);
-            statusLabel.showNeutral("Текст скопирован в буфер обмена");
+    public DocumentsView(Set<String> permissions) {
+        this.permissions = permissions;
+        allowOcr = permissions.contains("BASIC_ANALYSIS");
+        search.textProperty().addListener((obs, old, text) -> {
+            String query = text.strip().toLowerCase(Locale.ROOT);
+            filtered.setPredicate(document -> document.filename().toLowerCase(Locale.ROOT).contains(query));
+            updateSummary();
         });
-        Region textGrow = new Region();
-        HBox.setHgrow(textGrow, Priority.ALWAYS);
-        HBox textHeader = new HBox(8, textTitle, textGrow, copyButton);
-        textHeader.setAlignment(Pos.CENTER_LEFT);
-        VBox textBox = new VBox(8, textHeader, textArea);
-        VBox.setVgrow(textArea, Priority.ALWAYS);
-        textBox.setPadding(new Insets(12, 0, 0, 0));
-        textTab.setContent(textBox);
-
-        detailTabs.getTabs().addAll(resultTab, textTab);
-        detailTabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        BorderPane right = new BorderPane(detailTabs);
-        right.setPadding(new Insets(12, 16, 12, 8));
-        right.setMinWidth(380);
-
-        SplitPane split = new SplitPane(left, right);
-        split.setDividerPositions(0.38);
-        split.setStyle("-fx-background-color: transparent; -fx-padding: 0;");
-        return split;
-    }
-
-    private Node buildStatusBar() {
-        progress.setPrefWidth(120);
-        progress.setVisible(false);
-        progress.managedProperty().bind(progress.visibleProperty());
-        Region grow = new Region();
-        HBox.setHgrow(grow, Priority.ALWAYS);
-        statusLabel.setMaxWidth(Double.MAX_VALUE);
-        HBox bar = new HBox(12, statusLabel, grow, progress);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(8, 16, 8, 16));
-        bar.setMinHeight(36);
-        bar.setStyle("-fx-border-color: -color-border-default transparent transparent transparent;");
-        return bar;
-    }
-
-    private void wireInteractions() {
-        filterField.textProperty().addListener((obs, oldValue, text) -> {
-            String query = text == null ? "" : text.trim().toLowerCase();
-            visibleDocuments.setPredicate(d -> query.isEmpty() || d.toString().toLowerCase().contains(query));
-            updateCount();
-        });
-
-        documentsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> updateEnabled());
-        resultTable.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> updateEnabled());
-
-        documentsTable.setRowFactory(table -> {
-            TableRow<DocumentInfo> row = new TableRow<>();
-            row.setOnMouseClicked(e -> {
-                if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && !row.isEmpty() && !busy) {
-                    showText.handler.run();
+        VBox sidebar = new VBox(12, count, searchBox(search), list, upload);
+        sidebar.getStyleClass().add("document-sidebar");
+        list.getStyleClass().add("document-list");
+        list.setFixedCellSize(50);
+        list.setPlaceholder(placeholder("Документов пока нет.\nЗагрузите первый файл."));
+        list.setCellFactory(ignored -> new ListCell<>() {
+            @Override
+            protected void updateItem(DocumentInfo item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setGraphic(null);
+                    return;
                 }
-            });
-            return row;
+                Label title = label(item.filename(), "file-name");
+                title.setMaxWidth(Double.MAX_VALUE);
+                title.setEllipsisString("…");
+                VBox titles = new VBox(2, title, label(item.sizeText() + " · " + format(item), "meta"));
+                HBox.setHgrow(titles, Priority.ALWAYS);
+                titles.setMinWidth(0);
+                setGraphic(row(fileIcon(format(item), 16), titles));
+                setAccessibleText(item.filename() + ", " + item.sizeText() + ", " + format(item));
+            }
         });
-        documentsTable.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.DELETE && !busy && selected().isPresent()) delete.handler.run();
+        VBox.setVgrow(list, Priority.ALWAYS);
+        upload.setMaxWidth(Double.MAX_VALUE);
+        if (!permissions.contains("DOCUMENT_CREATE")) {
+            upload.setVisible(false);
+            upload.setManaged(false);
+        }
+
+        open.setGraphic(icon(EXTERNAL, 16, "#78716C"));
+        progress.getStyleClass().add("preview-progress");
+        progress.setMinSize(16, 16);
+        progress.setMaxSize(16, 16);
+        progress.managedProperty().bind(progress.visibleProperty());
+        progress.setVisible(false);
+        fileHeading.setMinWidth(0);
+        HBox.setHgrow(fileHeading, Priority.ALWAYS);
+        HBox toolbar = row(fileHeading, progress, report, open);
+        toolbar.getStyleClass().add("preview-toolbar");
+        VBox center = new VBox(toolbar, preview);
+        center.getStyleClass().addAll("card", "preview-card");
+        center.setMinWidth(0);
+        VBox.setVgrow(preview, Priority.ALWAYS);
+
+        ToggleGroup details = new ToggleGroup();
+        resultTab.getStyleClass().add("pill-tab");
+        textTab.getStyleClass().add("pill-tab");
+        resultTab.setToggleGroup(details);
+        textTab.setToggleGroup(details);
+        resultTab.setSelected(true);
+        details.selectedToggleProperty().addListener((obs, old, selected) -> {
+            if (selected == null) details.selectToggle(old);
+            else changeDetail();
         });
-        ContextMenu contextMenu = new ContextMenu();
-        for (Command command : List.of(download, showText, delete)) {
-            if (command.allowed(granted)) contextMenu.getItems().add(command.item());
+
+        GridPane metadata = new GridPane();
+        metadata.getStyleClass().add("metadata");
+        String[] captions = { "Формат", "Размер", "Дата загрузки", "Статус" };
+        for (int i = 0; i < captions.length; i++) {
+            metadata.addRow(i, label(captions[i], "meta"), values[i]);
         }
-        documentsTable.setContextMenu(contextMenu);
+        result.getStyleClass().add("result-box");
+        notification.setWrapText(true);
+        notification.managedProperty().bind(notification.visibleProperty());
+        notification.setVisible(false);
+        resultPane.getChildren().setAll(label("Метаданные", "subheading"), metadata,
+                label("Результат анализа", "subheading"), result, notification);
+        extractedText.setEditable(false);
+        extractedText.setWrapText(true);
+        extractedText.getStyleClass().add("preview-text");
+        analyzeRight.setMaxWidth(Double.MAX_VALUE);
+        ScrollPane scroll = new ScrollPane(resultPane);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("detail-scroll");
+        detail.getChildren().setAll(scroll, extractedText);
+        VBox.setVgrow(detail, Priority.ALWAYS);
+        VBox right = new VBox(14, row(resultTab, textTab), detail, ocr, analyzeRight);
+        right.getStyleClass().addAll("card", "padded-card", "document-detail");
+        ocr.managedProperty().bind(ocr.visibleProperty());
+        ocr.setVisible(false);
+        changeDetail();
+
+        HBox content = new HBox(20, center, right);
+        content.getStyleClass().add("review-content");
+        HBox.setHgrow(center, Priority.ALWAYS);
+        root.setLeft(sidebar);
+        root.setCenter(content);
+        list.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> updateSelection());
+        updateSelection();
     }
 
-    private static Node placeholder(String title, String hint) {
-        Label main = new Label(title);
-        main.setStyle("-fx-font-weight: bold; -fx-text-fill: -color-fg-muted;");
-        Label sub = new Label(hint);
-        sub.setWrapText(true);
-        sub.setStyle("-fx-text-fill: -color-fg-subtle;");
-        sub.setMaxWidth(280);
-        sub.setAlignment(Pos.CENTER);
-        VBox box = new VBox(4, main, sub);
-        box.setAlignment(Pos.CENTER);
-        return box;
-    }
-
-    private static TableColumn<DocumentInfo, String> documentColumn(String title, Function<DocumentInfo, String> value) {
-        TableColumn<DocumentInfo, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
-    }
-
-    private void updateCount() {
-        int total = allDocuments.size();
-        int shown = visibleDocuments.size();
-        countLabel.setText(total == 0 ? "" : shown == total ? String.valueOf(total) : shown + " из " + total);
-    }
-
-    private void updateEnabled() {
-        boolean hasDocument = documentsTable.getSelectionModel().getSelectedItem() != null;
-        boolean hasRow = resultTable.getSelectionModel().getSelectedItem() != null;
-        for (Command command : commands) {
-            boolean missing = switch (command.need) {
-                case NOTHING -> false;
-                case DOCUMENT -> !hasDocument;
-                case RESULT_ROW -> !hasRow;
-            };
-            command.setDisabled(busy || missing);
-        }
-        analysisMenu.setDisable(busy);
-        reportsMenu.setDisable(busy);
+    private void changeDetail() {
+        boolean text = textTab.isSelected();
+        extractedText.setVisible(text);
+        extractedText.setManaged(text);
+        detail.getChildren().get(0).setVisible(!text);
+        detail.getChildren().get(0).setManaged(!text);
     }
 
     public Parent root() { return root; }
+    public PageState state() { return state; }
+    public ObservableList<DocumentInfo> documents() { return documents; }
+    public DocumentInfo selected() { return list.getSelectionModel().getSelectedItem(); }
+    boolean useOcr() { return ocr.isVisible() && ocr.isSelected(); }
+    void showTextTab() { textTab.setSelected(true); }
 
-    public Optional<DocumentInfo> selected() {
-        return Optional.ofNullable(documentsTable.getSelectionModel().getSelectedItem());
+    void onSelection(java.util.function.Consumer<DocumentInfo> action) {
+        list.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> action.accept(selected));
     }
 
-    public boolean ocrRequired() { return ocrCheckBox.isSelected(); }
-
-    public void setOcrAvailable(boolean available) {
-        ocrCheckBox.setDisable(!available);
-        if (!available) ocrCheckBox.setSelected(false);
+    void setDocuments(List<DocumentInfo> items, String selectKey, boolean clearFilter) {
+        if (clearFilter) search.clear();
+        if (selectKey == null && selected() != null) selectKey = selected().storageKey();
+        final String key = selectKey;
+        all.setAll(items);
+        filtered.stream().filter(item -> Objects.equals(key, item.storageKey())).findFirst()
+                .ifPresent(list.getSelectionModel()::select);
+        if (selected() == null && key == null && !filtered.isEmpty()) list.getSelectionModel().selectFirst();
+        updateSummary();
     }
 
-    public Optional<Path> chooseFileToUpload() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Выберите документ");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Документы", "*.pdf", "*.docx", "*.txt"));
-        File file = chooser.showOpenDialog(root.getScene().getWindow());
-        return Optional.ofNullable(file).map(File::toPath);
+    void installActions(List<MenuItem> items) {
+        ContextMenu menu = new ContextMenu();
+        menu.getItems().setAll(items);
+        list.setContextMenu(menu);
     }
 
-    public Optional<Path> chooseSaveFile(String suggestedName) {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Сохранить документ");
-        chooser.setInitialFileName(suggestedName);
-        File file = chooser.showSaveDialog(root.getScene().getWindow());
-        return Optional.ofNullable(file).map(File::toPath);
+    void onRetry(Runnable retry) { retryPreview = retry; }
+
+    private void updateSummary() {
+        int found = filtered.size();
+        String suffix = found != all.size() ? " из " + all.size() : "";
+        int unit = found % 10;
+        String word = found % 100 >= 11 && found % 100 <= 14 ? "документов"
+                : unit == 1 ? "документ" : unit >= 2 && unit <= 4 ? "документа" : "документов";
+        count.setText(found + " " + word + suffix);
+        if (found == 0) list.setPlaceholder(placeholder(all.isEmpty() ? "Документов пока нет.\nЗагрузите первый файл."
+                : "По этому запросу ничего не найдено."));
+        state.summary("Документов: " + all.size() + " · Выбрано: " + (selected() == null ? 0 : 1));
     }
 
-    public Optional<Path> chooseSaveReportFile(String suggestedName) {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Сохранить отчёт");
-        chooser.setInitialFileName(suggestedName);
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF", "*.pdf"));
-        File file = chooser.showSaveDialog(root.getScene().getWindow());
-        return Optional.ofNullable(file).map(File::toPath);
-    }
-
-    private void showMetadata() {
-        selected().ifPresent(document -> {
-            GridPane grid = new GridPane();
-            grid.setHgap(16);
-            grid.setVgap(8);
-            String[][] rows = {
-                    {"Файл", document.filename()},
-                    {"Формат", document.format()},
-                    {"Размер", document.sizeText() + (document.sizeBytes() > 0 ? " (" + document.sizeBytes() + " байт)" : "")},
-                    {"Тип документа", document.documentType()},
-                    {"Статус", document.status()},
-                    {"Загружен", document.uploadedAt()},
-                    {"SHA-256", document.sha256()},
-                    {"Ключ хранилища", document.storageKey()}
-            };
-            for (int i = 0; i < rows.length; i++) {
-                Label name = new Label(rows[i][0]);
-                name.setStyle("-fx-text-fill: -color-fg-muted;");
-                TextField value = new TextField(rows[i][1].isEmpty() ? "—" : rows[i][1]);
-                value.setEditable(false);
-                value.setPrefColumnCount(34);
-                grid.add(name, 0, i);
-                grid.add(value, 1, i);
-            }
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            Dialogs.attach(alert, root);
-            alert.setTitle("Свойства документа");
-            alert.setHeaderText(null);
-            alert.getDialogPane().setContent(grid);
-            alert.showAndWait();
-        });
-    }
-
-    public Optional<List<String>> selectedResultRow() {
-        return Optional.ofNullable(resultTable.getSelectionModel().getSelectedItem());
-    }
-
-    public boolean confirmDelete(DocumentInfo document) {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
-                "Удалить документ «" + document + "»? Действие необратимо.", ButtonType.OK, ButtonType.CANCEL);
-        alert.setHeaderText(null);
-        Dialogs.attach(alert, root);
-        return alert.showAndWait().filter(button -> button == ButtonType.OK).isPresent();
-    }
-
-    public void onUpload(Runnable h) { upload.handler = h; }
-    public void onRefresh(Runnable h) { refresh.handler = h; }
-    public void onDownload(Runnable h) { download.handler = h; }
-    public void onDelete(Runnable h) { delete.handler = h; }
-    public void onClassify(Runnable h) { classify.handler = h; }
-    public void onExtract(Runnable h) { extract.handler = h; }
-    public void onShowText(Runnable h) { showText.handler = h; }
-    public void onFindDuplicates(Runnable h) { duplicates.handler = h; }
-    public void onSummarize(Runnable h) { summarize.handler = h; }
-    public void onCreateReport(Runnable h) { createReport.handler = h; }
-    public void onShowReports(Runnable h) { reports.handler = h; }
-    public void onDownloadReport(Runnable h) { downloadReport.handler = h; }
-    public void onSelectionChanged(Runnable h) {
-        documentsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> h.run());
-    }
-
-    public void setDocuments(List<DocumentInfo> documents) {
-        allDocuments.setAll(documents);
-        updateCount();
-    }
-
-    public void showTable(String title, TableData data) {
-        resultTitle.setText(title);
-        resultTable.getColumns().clear();
-        for (int i = 0; i < data.columns().size(); i++) {
-            int index = i;
-            TableColumn<List<String>, String> column = new TableColumn<>(data.columns().get(i));
-            column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
-                    index < cell.getValue().size() ? cell.getValue().get(index) : ""));
-            column.setMinWidth(RESULT_COLUMN_MIN_WIDTH);
-            resultTable.getColumns().add(column);
+    private void updateSelection() {
+        DocumentInfo doc = selected();
+        fileHeading.getChildren().clear();
+        if (doc == null) {
+            fileHeading.getChildren().add(label("Предпросмотр", "muted"));
+        } else {
+            Label name = label(doc.filename(), "file-name");
+            name.setMinWidth(0);
+            HBox.setHgrow(name, Priority.ALWAYS);
+            fileHeading.getChildren().setAll(fileIcon(format(doc), 16), name, status(doc));
         }
-        resultTable.getItems().setAll(data.rows());
-        detailTabs.getSelectionModel().select(resultTab);
+        boolean pdf = doc != null && doc.isPdf() && allowOcr;
+        // Preserve the preference while other types are selected.
+        ocr.setVisible(pdf);
+        values[0].setText(doc == null ? "—" : format(doc));
+        values[1].setText(doc == null ? "—" : size(doc));
+        values[2].setText(doc == null ? "—" : date(doc.uploadedAt()));
+        values[2].getStyleClass().setAll("label", "mono");
+        values[3].setGraphic(doc == null ? null : status(doc));
+        values[3].setText(doc == null ? "—" : null);
+        updateSummary();
+        updateButtons();
     }
 
-    public void showText(String title, String text) {
-        textTitle.setText(title);
-        textArea.setText(text);
-        textArea.positionCaret(0);
-        detailTabs.getSelectionModel().select(textTab);
-    }
-
-    public void clearResult() {
-        resultTitle.setText(RESULT_TITLE);
-        resultTable.getColumns().clear();
-        resultTable.getItems().clear();
-        textTitle.setText(TEXT_TITLE);
-        textArea.clear();
-        detailTabs.getSelectionModel().select(resultTab);
-    }
-
-    public void setBusy(boolean busy) {
+    void setBusy(boolean busy) {
         this.busy = busy;
-        updateEnabled();
-        progress.setVisible(busy || waiting);
-        if (busy) statusLabel.showNeutral("Выполняется запрос…");
+        updateButtons();
+        updateState();
     }
 
-    public void setWaiting(boolean waiting) {
-        this.waiting = waiting;
-        progress.setVisible(busy || waiting);
+    private void updateButtons() {
+        boolean none = selected() == null;
+        upload.setDisable(busy);
+        open.setDisable(none || busy);
+        report.setDisable(none || busy || !permissions.contains("CREATE_REPORT"));
+        analyzeRight.setDisable(none || busy || !permissions.contains("BASIC_ANALYSIS"));
+        ocr.setDisable(busy);
     }
 
-    public void showNeutral(String message) { statusLabel.showNeutral(message); }
+    private void updateState() {
+        if (notification.isVisible() && notification.getStyleClass().contains("error-text")) state.error();
+        else if (reading || busy) state.busy(true);
+        else if (preview.getChildren().stream().anyMatch(node -> node.getStyleClass().contains("preview-error"))) state.error();
+        else state.ready();
+    }
 
-    public void showInfo(String message) { statusLabel.showInfo(message); }
+    void clearNotification() {
+        notification.setVisible(false);
+        updateState();
+    }
 
-    public void showError(String message) { statusLabel.showError(message); }
+    void notification(String message, boolean error) {
+        notification.setText(message);
+        notification.getStyleClass().setAll("label", "meta", error ? "error-text" : "muted");
+        notification.setVisible(message != null && !message.isBlank());
+        updateState();
+    }
+
+    void setAnalysis(String text, TableData fields, String extraction) {
+        Label output = label(text == null ? "Здесь появится результат. Выберите документ и запустите анализ." : text,
+                text == null ? "muted" : "analysis-output");
+        output.setWrapText(true);
+        result.getChildren().setAll(output);
+        if (fields != null) {
+            TableView<List<String>> fieldTable = new TableView<>();
+            table(fieldTable, "Поля не найдены.");
+            for (int i = 0; i < fields.columns().size(); i++) {
+                int index = i;
+                fieldTable.getColumns().add(column(fields.columns().get(i), 90, field -> {
+                    Label value = label(field.get(index));
+                    value.setMaxWidth(Double.MAX_VALUE);
+                    value.setTooltip(new Tooltip(value.getText()));
+                    return value;
+                }));
+            }
+            fieldTable.getItems().setAll(fields.rows());
+            fieldTable.setPrefHeight(32 + 36 * Math.max(2, Math.min(7, fields.rows().size())));
+            result.getChildren().addAll(label("Извлечённые поля", "subheading"), fieldTable);
+        }
+        extractedText.setText(extraction == null ? "" : extraction);
+        extractedText.setPromptText("Текст появится после анализа документа.");
+        extractedText.positionCaret(0);
+    }
+
+    void loading() {
+        VBox skeleton = new VBox(12);
+        skeleton.getStyleClass().add("skeleton");
+        for (double width : new double[] { 0.72, 0.91, 0.57 }) {
+            Region bar = new Region();
+            bar.getStyleClass().add("skeleton-bar");
+            bar.maxWidthProperty().bind(skeleton.widthProperty().multiply(width));
+            skeleton.getChildren().add(bar);
+        }
+        StackPane.setAlignment(skeleton, Pos.TOP_LEFT);
+        preview.getChildren().setAll(skeleton);
+        reading = true;
+        progress.setVisible(true);
+        updateState();
+    }
+
+    void showPreview(DocumentInfo doc, DocumentPreview output) {
+        reading = false;
+        progress.setVisible(false);
+        Node content;
+        if (doc == null || output == null) {
+            content = centered(fileIcon("", 48), placeholder("Выберите документ для просмотра"));
+        } else {
+            content = switch (output.mode()) {
+                case ERROR -> errorPreview(output.error());
+                case PLACEHOLDER -> filePlaceholder(doc);
+                case TEXT -> textPreview(output);
+                case IMAGE -> imagePreview(output);
+            };
+        }
+        preview.getChildren().setAll(content);
+        updateState();
+    }
+
+    private Node errorPreview(String reason) {
+        Label message = label("Не удалось прочитать файл", "error-text", "strong");
+        Label explanation = label(reason, "meta", "error-text");
+        explanation.setWrapText(true);
+        var retry = button("Повторить", "secondary");
+        retry.setOnAction(event -> retryPreview.run());
+        HBox banner = row(icon(ALERT, 16, "#DC2626"), new VBox(3, message, explanation), spacer(), retry);
+        banner.getStyleClass().add("inline-error");
+        VBox box = new VBox(banner);
+        box.getStyleClass().add("preview-error");
+        return box;
+    }
+
+    private Node filePlaceholder(DocumentInfo doc) {
+        String format = format(doc);
+        String explanation = switch (format) {
+            case "PDF" -> "Предпросмотр PDF недоступен в приложении. Доступны метаданные и анализ.";
+            case "DOCX" -> "Предпросмотр DOCX недоступен. Доступны метаданные и анализ.";
+            default -> "Предпросмотр недоступен.";
+        };
+        Label body = placeholder(explanation);
+        body.setMaxWidth(325);
+        Button system = button("Открыть в системе", "ghost");
+        system.setGraphic(icon(EXTERNAL, 16, "#78716C"));
+        system.disableProperty().bind(open.disableProperty());
+        system.setOnAction(event -> open.fire());
+        Label title = label(doc.filename(), "subheading");
+        title.setWrapText(true);
+        return centered(fileIcon(format, 48), title, label(size(doc) + " · " + date(doc.uploadedAt()), "meta", "mono"),
+                status(doc), body, system);
+    }
+
+    private Node textPreview(DocumentPreview output) {
+        String text = output.text();
+        TextArea area = new TextArea(text);
+        area.getStyleClass().add("preview-text");
+        area.setEditable(false);
+        area.setWrapText(false);
+        area.positionCaret(0);
+        long lines = text.isEmpty() ? 0 : text.lines().count();
+        HBox stats = row(label("строк: " + lines + " · символов: " + text.codePointCount(0, text.length()), "meta", "mono"));
+        if (output.limited()) stats.getChildren().addAll(spacer(), label("Показаны первые 2 МБ", "meta"));
+        VBox result = new VBox(8, stats, area);
+        result.getStyleClass().add("text-preview-pane");
+        VBox.setVgrow(area, Priority.ALWAYS);
+        return result;
+    }
+
+    private Node imagePreview(DocumentPreview output) {
+        ImageView image = new ImageView(output.image());
+        image.setPreserveRatio(true);
+        StackPane frame = new StackPane(image);
+        frame.getStyleClass().add("image-preview");
+        frame.setMinSize(0, 0);
+        image.fitWidthProperty().bind(Bindings.max(0, frame.widthProperty().subtract(36)));
+        image.fitHeightProperty().bind(Bindings.max(0, frame.heightProperty().subtract(36)));
+        return frame;
+    }
+
+    private static VBox centered(Node... nodes) {
+        VBox box = new VBox(9, nodes);
+        box.setAlignment(Pos.CENTER);
+        box.getStyleClass().add("centered-preview");
+        return box;
+    }
+
+    static String format(DocumentInfo doc) {
+        return doc.format().isBlank() ? "Файл" : doc.format().toUpperCase(Locale.ROOT);
+    }
+
+    private static String size(DocumentInfo doc) { return doc.sizeText().isBlank() ? "0 Б" : doc.sizeText(); }
+
+    private static Label status(DocumentInfo doc) {
+        return switch (doc.status()) {
+            case "PROCESSING" -> badge("В обработке", "warning");
+            case "FAILED" -> badge("Ошибка", "error");
+            case "UPLOADED", "PROCESSED" -> badge("Готов", "success");
+            default -> badge("—", "neutral");
+        };
+    }
 }

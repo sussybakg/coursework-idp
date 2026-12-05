@@ -43,6 +43,10 @@ public class UserService {
 		return user.filter(u -> ok).map(Principal::from);
 	}
 
+	public void recordLogin(long id) {
+		userRepository.recordLogin(id);
+	}
+
 	public Principal deleteByUsername(String username) {
 		return Principal.from(userRepository.deleteByUsername(username));
 	}
