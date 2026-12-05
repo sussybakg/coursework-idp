@@ -1,49 +1,35 @@
 package org.coursework.config;
 
-import io.github.cdimascio.dotenv.Dotenv;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.SchemaManagementAction;
-import org.coursework.user.User;
+import org.coursework.model.entity.audit.AuditLog;
+import org.coursework.model.entity.document.Document;
+import org.coursework.model.entity.document.DocumentText;
+import org.coursework.model.entity.document.DocumentTypeEntity;
+import org.coursework.model.entity.document.ExtractedFieldEntity;
+import org.coursework.model.entity.document.Report;
+import org.coursework.model.entity.lock.SystemLock;
+import org.coursework.model.entity.user.RoleEntity;
+import org.coursework.model.entity.user.User;
 import org.hibernate.SessionFactory;
 import org.hibernate.jpa.HibernatePersistenceConfiguration;
+import org.hibernate.tool.schema.Action;
 
-public class HibernateConfiguration {
-    private static SessionFactory sessionFactory = null;
-    private static final Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
+public final class HibernateConfiguration {
+	private HibernateConfiguration() {
+	}
 
-    public static synchronized SessionFactory getSessionFactory() {
-        if(sessionFactory != null){
-            return sessionFactory;
-        }
-        final String jdbcUrl = dotenv.get("DB_URL");
-        if (jdbcUrl == null) {
-            throw new RuntimeException("Не задана переменная окружения DB_URL");
-        }
-        final String user = dotenv.get("DB_USERNAME");
-        if (user == null) {
-            throw new RuntimeException("Не задана переменная окружения DB_USERNAME");
-        }
-        final String pass = dotenv.get("DB_PASSWORD");
-        if (pass == null) {
-            throw new RuntimeException("Не задана переменная окружения DB_PASSWORD");
-        }
-        final boolean showSql = Boolean.parseBoolean(dotenv.get("SHOW_SQL", "false"));
+	private static final class Holder {
+		private static final SessionFactory INSTANCE = create(ServerConfig.get());
+	}
 
-        sessionFactory = new HibernatePersistenceConfiguration("IDP")
-                        .defaultToOneFetchType(FetchType.LAZY)
-                        .managedClasses(User.class)
-                        .jdbcUrl(jdbcUrl)
-                        .jdbcCredentials(user, pass)
-                        .showSql(showSql, showSql, showSql)
-                        .schemaManagementDatabaseAction(SchemaManagementAction.DROP_AND_CREATE)
-                        .createEntityManagerFactory();
-        return sessionFactory;
-    }
+	public static SessionFactory get() {
+		return Holder.INSTANCE;
+	}
 
-    public static synchronized void closeSessionFactory() {
-        if (sessionFactory != null) {
-            sessionFactory.close();
-            sessionFactory = null;
-        }
-    }
+	private static SessionFactory create(ServerConfig serverConfig) {
+		return new HibernatePersistenceConfiguration("IDP")
+		    .managedClasses(User.class, RoleEntity.class, Document.class, DocumentTypeEntity.class, DocumentText.class, ExtractedFieldEntity.class,
+		        Report.class, AuditLog.class, SystemLock.class)
+		    .jdbcUrl(serverConfig.dbUrl()).jdbcCredentials(serverConfig.dbUsername(), serverConfig.dbPassword()).showSql(serverConfig.showSql(), true, false)
+		    .schemaToolingAction(Action.UPDATE).createEntityManagerFactory();
+	}
 }

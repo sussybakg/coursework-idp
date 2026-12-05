@@ -1,0 +1,13 @@
+target/
+*/target/
+**/target/
+.idea/
+.git/
+.vscode/
+logs/
+uploads/
+reports/
+client/
+clientdemo/
+*.md
+.env

@@ -1,0 +1,32 @@
+package org.coursework.network.protocol;
+
+public enum Operation {
+    UPLOAD_DOCUMENT,
+    GET_DOCUMENT_LIST,
+    DOWNLOAD_DOCUMENT,
+    DELETE_DOCUMENT,
+    FIND_DUPLICATES,
+
+    LOGIN,
+    REGISTER,
+    DISCONNECT,
+    LOGOUT,
+    DELETE_USER,
+    GET_USER_LIST,
+    UPDATE_USER,
+
+    CLASSIFY,
+    EXTRACT_TEXT,
+    SUMMARIZE,
+    VALIDATE,
+    EXTRACT_VALUES,
+    CREATE_REPORT,
+    EXPORT,
+    START_OCR,
+    GET_DOCUMENT_STATUS,
+
+    GET_REPORT_LIST,
+    DELETE_REPORT,
+
+    GET_AUDIT_LOG
+}
