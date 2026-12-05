@@ -133,9 +133,9 @@ public class HibernateUserRepository implements UserRepository {
 	@Override
 	public void recordLogin(long id) {
 		try {
-			sessionFactory.inTransaction(session -> session.createMutationQuery(
-			    "update User set lastLogin = :time where id = :id and (lastLogin is null or lastLogin < :time)")
-			    .setParameter("id", id).setParameter("time", Instant.now()).executeUpdate());
+			sessionFactory.inTransaction(
+			    session -> session.createMutationQuery("update User set lastLogin = :time where id = :id and (lastLogin is null or lastLogin < :time)")
+			        .setParameter("id", id).setParameter("time", Instant.now()).executeUpdate());
 		} catch (Exception e) {
 			throw new RepositoryException("Не удалось сохранить время входа", e);
 		}

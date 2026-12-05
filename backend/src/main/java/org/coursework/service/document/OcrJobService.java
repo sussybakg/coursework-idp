@@ -39,14 +39,18 @@ public class OcrJobService implements AutoCloseable {
 			repository.updateStatus(key, DocumentStatus.PROCESSING);
 			statusChanged = true;
 			pool.execute(() -> run(key));
-		} catch (RejectedExecutionException e) {
-			running.remove(key);
-			repository.updateStatus(key, previous);
-			throw new BadRequestException("Очередь распознавания переполнена, повторите позже", e);
 		} catch (RuntimeException e) {
-			running.remove(key);
-			if (statusChanged) {
-				repository.updateStatus(key, previous);
+			try {
+				if (statusChanged) {
+					repository.updateStatus(key, previous);
+				}
+			} catch (RuntimeException rollbackFailure) {
+				e.addSuppressed(rollbackFailure);
+			} finally {
+				running.remove(key);
+			}
+			if (e instanceof RejectedExecutionException) {
+				throw new BadRequestException("Очередь распознавания переполнена, повторите позже", e);
 			}
 			throw e;
 		}

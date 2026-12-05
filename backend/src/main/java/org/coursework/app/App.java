@@ -93,7 +93,11 @@ public class App {
 		try (SessionFactory sessionFactory = HibernateConfiguration.get()) {
 			Server server = createServer(sessionFactory, serverConfig, ocrConfig);
 			Runtime.getRuntime().addShutdownHook(new Thread(server::shutdown));
-			server.serve();
+			try {
+				server.serve();
+			} finally {
+				server.shutdown();
+			}
 		}
 	}
 

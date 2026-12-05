@@ -12,7 +12,6 @@ public record UserDTO(long id, String username, String role, Boolean active, Str
 	}
 
 	public static UserDTO from(User user) {
-		return new UserDTO(user.getId(), user.getUsername(), user.getRole().name(), null,
-		    user.getLastLogin() == null ? null : user.getLastLogin().toString());
+		return new UserDTO(user.getId(), user.getUsername(), user.getRole().name(), null, user.getLastLogin() == null ? null : user.getLastLogin().toString());
 	}
 }

@@ -2,8 +2,10 @@ package org.coursework.service.document;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -104,6 +106,33 @@ class DocumentServiceTest {
 	}
 
 	@Test
+	@DisplayName("upload: ошибка преобразования ответа не удаляет файл после записи в БД")
+	void uploadKeepsFileAfterDbCommit() {
+		byte[] content = {1};
+		when(storage.save(content)).thenReturn("key-1");
+		when(repository.upload(any())).thenReturn(document(1, DocumentFormat.PDF));
+		when(mapper.toDto(any())).thenThrow(new IllegalStateException("mapping failed"));
+
+		assertThrows(IllegalStateException.class, () -> service.upload(ADMIN, "f.pdf", "sha", DocumentFormat.PDF, content));
+		verify(storage, never()).delete("key-1");
+	}
+
+	@Test
+	@DisplayName("upload: сбой очистки сохраняется вместе с исходной ошибкой БД")
+	void uploadKeepsDatabaseFailureWhenCleanupFails() {
+		byte[] content = {1};
+		var dbFailure = new IllegalStateException("db failed");
+		var cleanupFailure = new StorageException("cleanup failed");
+		when(storage.save(content)).thenReturn("key-1");
+		when(repository.upload(any())).thenThrow(dbFailure);
+		doThrow(cleanupFailure).when(storage).delete("key-1");
+
+		var error = assertThrows(IllegalStateException.class, () -> service.upload(ADMIN, "f.pdf", "sha", DocumentFormat.PDF, content));
+		assertSame(dbFailure, error);
+		assertSame(cleanupFailure, error.getSuppressed()[0]);
+	}
+
+	@Test
 	@DisplayName("delete: не найден — DocumentNotFoundException")
 	void deleteNotFound() {
 		when(repository.deleteByStorageKey("key-1", 2L)).thenReturn(false);
@@ -115,7 +144,7 @@ class DocumentServiceTest {
 	@DisplayName("delete: файл-сирота при ошибке storage не мешает удалению")
 	void deleteOrphanOnStorageError() {
 		when(repository.deleteByStorageKey(eq("key-1"), eq(2L))).thenReturn(true);
-		org.mockito.Mockito.doThrow(new StorageException("x")).when(storage).delete("key-1");
+		doThrow(new StorageException("x")).when(storage).delete("key-1");
 
 		service.delete("key-1", BOB);
 		verify(repository).deleteByStorageKey("key-1", 2L);

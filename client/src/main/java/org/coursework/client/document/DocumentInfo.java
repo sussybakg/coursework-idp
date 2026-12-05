@@ -21,6 +21,6 @@ public record DocumentInfo(String storageKey, String filename, String format, lo
         List<String> parts = new ArrayList<>();
         parts.add(filename.isEmpty() ? storageKey : filename);
         if (!format.isEmpty()) parts.add(format);
-        return String.join("  ·  ", parts);
+        return String.join(", ", parts);
     }
 }

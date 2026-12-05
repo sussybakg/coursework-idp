@@ -38,12 +38,18 @@ public class DocumentService {
 	public DocumentDTO upload(Principal principal, String originalFilename, String sha256, DocumentFormat format, byte[] content) {
 		String storageKey = storage.save(content);
 		NewDocument data = new NewDocument(principal.id(), originalFilename, format, content.length, sha256, storageKey);
+		Document saved;
 		try {
-			return mapper.toDto(repository.upload(data));
+			saved = repository.upload(data);
 		} catch (RuntimeException e) {
-			storage.delete(storageKey);
+			try {
+				storage.delete(storageKey);
+			} catch (StorageException cleanupFailure) {
+				e.addSuppressed(cleanupFailure);
+			}
 			throw e;
 		}
+		return mapper.toDto(saved);
 	}
 
 	public void delete(String storageKey, Principal principal) {

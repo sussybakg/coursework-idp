@@ -298,10 +298,10 @@ public final class SettingsView {
         boolean failed = error || invalidKeys > 0;
         String text = failed ? "Ошибка" : isDirty() ? "Не сохранено" : "Сохранено";
         String tone = failed ? "error" : isDirty() ? "warning" : "success";
-        state.summary("Переменных: " + pairs + " · Изменено: " + edited);
+        state.summary("Переменных: " + pairs + ", Изменено: " + edited);
         state.status(text, tone);
         status.setText(invalidKeys > 0 ? "Ошибка: исправьте поля (" + invalidKeys + ")"
-                : "Изменено: " + edited + " · Статус: " + text);
+                : "Изменено: " + edited + ", Статус: " + text);
         status.getStyleClass().setAll("label", "meta", "status-text", tone);
         save.setDisable(!loaded || !isDirty());
         cancel.setDisable(!isDirty());
@@ -327,7 +327,7 @@ public final class SettingsView {
             if (empty || item == null) {
                 setGraphic(null);
             } else if (item.isOpaque()) {
-                setGraphic(keyCell ? badge("Нераспознанная строка", "warning") : null);
+                setGraphic(keyCell ? statusLabel("Нераспознанная строка", "warning") : null);
             } else {
                 fields = row();
                 if (keyCell) createKey(item);

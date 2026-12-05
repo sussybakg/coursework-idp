@@ -29,7 +29,6 @@ public final class DocumentsPresenter {
 
     private final DocumentsView view;
     private final DocumentApi api;
-    private final BackgroundExecutor executor;
     private final NetworkCall call;
     private final Scheduler scheduler;
     private final Map<String, Analysis> analyses = new HashMap<>();
@@ -41,7 +40,6 @@ public final class DocumentsPresenter {
                               BiConsumer<DocumentInfo, Boolean> report) {
         this.view = view;
         this.api = api;
-        this.executor = executor;
         this.scheduler = scheduler;
         call = new NetworkCall(executor, navigator, busy -> view.setBusy(busy || waitingForOcr), this::error);
         view.onSelection(this::selected);
@@ -94,9 +92,9 @@ public final class DocumentsPresenter {
             return;
         }
         view.loading();
-        executor.run(() -> DocumentPreview.load(document, api), output -> {
+        call.runQuiet(() -> DocumentPreview.load(document, api), output -> {
             if (generation == previewGeneration) view.showPreview(document, output);
-        }, failure -> {
+        }, () -> {
             if (generation == previewGeneration) {
                 view.showPreview(document, new DocumentPreview(DocumentPreview.Mode.ERROR, null, null, false,
                         "Файл недоступен. Повторите попытку."));
@@ -249,6 +247,6 @@ public final class DocumentsPresenter {
 
     private static String format(String data) {
         TableData table = TableParser.parse(data, "Значение");
-        return table.rows().stream().map(row -> String.join(" · ", row)).collect(java.util.stream.Collectors.joining("\n"));
+        return table.rows().stream().map(row -> String.join(", ", row)).collect(java.util.stream.Collectors.joining("\n"));
     }
 }

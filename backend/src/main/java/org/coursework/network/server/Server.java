@@ -2,6 +2,7 @@ package org.coursework.network.server;
 
 import java.io.IOException;
 import java.io.ObjectOutputStream;
+import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
@@ -20,7 +21,7 @@ import org.coursework.network.session.SessionListener;
 @Log4j2
 public class Server implements SessionListener {
 	private final ThreadPoolExecutor threadPoolExecutor;
-	private ServerSocket serverSocket;
+	private volatile ServerSocket serverSocket;
 	private final int port;
 	private final int soTimeout;
 	private final RequestDispatcher requestDispatcher;
@@ -82,8 +83,7 @@ public class Server implements SessionListener {
 				}
 			}
 		} catch (IOException e) {
-			if (running.get())
-				log.error("Не удалось запустить сервер", e);
+			throw new UncheckedIOException("Не удалось запустить сервер на порту " + port, e);
 		} finally {
 			running.set(false);
 		}
@@ -91,8 +91,8 @@ public class Server implements SessionListener {
 
 	@Override
 	public Set<Long> activeUserIds() {
-		return activeSessions.stream().map(Session::getCurrentUser).filter(java.util.Objects::nonNull)
-		    .map(Principal::id).collect(java.util.stream.Collectors.toUnmodifiableSet());
+		return activeSessions.stream().map(Session::getCurrentUser).filter(java.util.Objects::nonNull).map(Principal::id)
+		    .collect(java.util.stream.Collectors.toUnmodifiableSet());
 	}
 
 	@Override
@@ -101,12 +101,14 @@ public class Server implements SessionListener {
 	}
 
 	@Override
-	public void onUserDelete(Principal principal) {
-		activeSessions.stream().filter(session -> session.getCurrentUser() != null && session.getCurrentUser().id() == principal.id()).toList()
-		    .forEach(session -> {
-			    session.close();
-			    activeSessions.remove(session);
-		    });
+	public void invalidateUserSessions(long userId) {
+		for (Session session : activeSessions) {
+			Principal principal = session.getCurrentUser();
+			if (principal != null && principal.id() == userId) {
+				session.close();
+				activeSessions.remove(session);
+			}
+		}
 	}
 
 	private void sendError(Socket clientSocket, String message) {
@@ -124,11 +126,9 @@ public class Server implements SessionListener {
 		}
 	}
 
-	public void shutdown() {
-		if (stopped.get())
+	public synchronized void shutdown() {
+		if (!stopped.compareAndSet(false, true))
 			return;
-
-		stopped.set(true);
 		running.set(false);
 
 		if (serverSocket != null) {

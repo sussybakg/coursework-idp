@@ -11,6 +11,7 @@ import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
 import org.coursework.network.protocol.Request;
+import org.coursework.network.session.SessionChange;
 import org.coursework.security.Permission;
 import org.coursework.service.user.UserService;
 import org.coursework.validator.user.UserValidator;
@@ -53,7 +54,8 @@ public class UpdateUserAction implements Action {
 		}
 		UserDTO updated = userService.update(username, newUsername, role, password);
 		log.info("Изменён пользователь {}: роль = {}, пароль изменён = {}", username, role, password != null);
-		return DispatchResult.success(request, "Пользователь " + updated.username() + " изменён", null);
+		return DispatchResult.withChange(request, "Пользователь " + updated.username() + " изменён", null,
+		    new SessionChange.InvalidateUserSessions(updated.id()));
 	}
 
 	@Override

@@ -57,17 +57,18 @@ public class ReportService {
 		byte[] pdf = renderer.render(data);
 
 		String reportKey = storage.save(pdf);
+		Report saved;
 		try {
-			Report saved = repository.save(new NewReport(principal.id(), data.title(), documentKey, reportKey, pdf.length));
-			return mapper.toDto(saved);
+			saved = repository.save(new NewReport(principal.id(), data.title(), documentKey, reportKey, pdf.length));
 		} catch (RuntimeException e) {
 			try {
 				storage.delete(reportKey);
 			} catch (StorageException ex) {
-				log.warn("Файл отчёта не удалён после ошибки сохранения: {}", reportKey, ex);
+				e.addSuppressed(ex);
 			}
 			throw e;
 		}
+		return mapper.toDto(saved);
 	}
 
 	public List<ReportDTO> findAll(Principal principal) {

@@ -81,8 +81,8 @@ public final class ReviewUi {
         return label(initial.toUpperCase(Locale.ROOT), "avatar");
     }
 
-    public static Label badge(String text, String tone) {
-        return label(text, "badge", tone);
+    public static Label statusLabel(String text, String tone) {
+        return label(text, "status-label", tone);
     }
 
     public static TextField search(String prompt) {

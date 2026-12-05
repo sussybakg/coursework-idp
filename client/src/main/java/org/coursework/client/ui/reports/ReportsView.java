@@ -150,7 +150,7 @@ public final class ReportsView {
             if (selected() == null && key == null && !filtered.isEmpty()) table.getSelectionModel().selectFirst();
             String month = YearMonth.now().toString();
             long count = all.stream().filter(report -> report.created().startsWith(month)).count();
-            state.summary("Отчётов: " + all.size() + " · За месяц: " + count);
+            state.summary("Отчётов: " + all.size() + ", За месяц: " + count);
             updateDetails();
         });
     }
@@ -231,10 +231,10 @@ public final class ReportsView {
 
     private static Label status(Report report) {
         return switch (report.status()) {
-            case "PROCESSING" -> badge("В обработке", "warning");
-            case "FAILED" -> badge("Ошибка", "error");
-            case "READY" -> badge("Готов", "success");
-            default -> badge("—", "neutral");
+            case "PROCESSING" -> statusLabel("В обработке", "warning");
+            case "FAILED" -> statusLabel("Ошибка", "error");
+            case "READY" -> statusLabel("Готов", "success");
+            default -> statusLabel("—", "neutral");
         };
     }
 

@@ -1,6 +1,7 @@
 package org.coursework.client.network;
 
 import java.util.EnumSet;
+import java.util.Objects;
 import java.util.Set;
 
 import org.coursework.network.protocol.Operation;
@@ -10,10 +11,12 @@ public class ReconnectingConnection implements Connection {
     private static final Set<Operation> SAFE_TO_REPEAT = EnumSet.of(
             Operation.GET_DOCUMENT_LIST, Operation.DOWNLOAD_DOCUMENT, Operation.FIND_DUPLICATES,
             Operation.CLASSIFY, Operation.EXTRACT_TEXT, Operation.SUMMARIZE, Operation.EXTRACT_VALUES,
-            Operation.GET_DOCUMENT_STATUS, Operation.GET_REPORT_LIST, Operation.GET_AUDIT_LOG);
+            Operation.GET_DOCUMENT_STATUS, Operation.GET_REPORT_LIST, Operation.GET_AUDIT_LOG,
+            Operation.GET_USER_LIST);
 
     private final Connection delegate;
     private String loginData;
+    private String loginPermissions;
 
     public ReconnectingConnection(Connection delegate) {
         this.delegate = delegate;
@@ -26,15 +29,21 @@ public class ReconnectingConnection implements Connection {
             remember(operation, data, response);
             return response;
         } catch (ConnectionException lost) {
-            if (loginData == null || operation == Operation.LOGIN || operation == Operation.LOGOUT
-                    || operation == Operation.DISCONNECT) {
+            if (operation == Operation.LOGIN || operation == Operation.LOGOUT || operation == Operation.DISCONNECT) {
+                close();
                 throw lost;
             }
+            if (loginData == null) throw lost;
             restoreSession(lost);
             if (!SAFE_TO_REPEAT.contains(operation)) {
                 throw new SessionRestoredException("Соединение было потеряно и восстановлено. Повторите операцию");
             }
-            return delegate.send(operation, data, payload);
+            try {
+                return delegate.send(operation, data, payload);
+            } catch (ConnectionException retryFailed) {
+                close();
+                throw retryFailed;
+            }
         }
     }
 
@@ -43,20 +52,26 @@ public class ReconnectingConnection implements Connection {
         try {
             login = delegate.send(Operation.LOGIN, loginData, null);
         } catch (ConnectionException e) {
-            loginData = null;
-            throw lost;
+            close();
+            throw e;
         }
         if (!login.success()) {
-            loginData = null;
+            close();
             throw new ConnectionException("Соединение потеряно, сессия не восстановлена", lost);
+        }
+        if (!Objects.equals(loginPermissions, login.data())) {
+            close();
+            throw new ConnectionException("Права доступа изменились", lost);
         }
     }
 
     private void remember(Operation operation, String data, Response response) {
         if (operation == Operation.LOGIN && response.success()) {
             loginData = data;
+            loginPermissions = response.data();
         } else if ((operation == Operation.LOGOUT || operation == Operation.DISCONNECT) && response.success()) {
             loginData = null;
+            loginPermissions = null;
         }
     }
 
@@ -68,6 +83,7 @@ public class ReconnectingConnection implements Connection {
     @Override
     public synchronized void close() {
         loginData = null;
+        loginPermissions = null;
         delegate.close();
     }
 }

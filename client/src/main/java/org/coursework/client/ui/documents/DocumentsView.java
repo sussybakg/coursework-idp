@@ -34,6 +34,8 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 import org.coursework.client.document.DocumentInfo;
 import org.coursework.client.table.TableData;
 import org.coursework.client.ui.common.PageState;
@@ -95,7 +97,7 @@ public final class DocumentsView {
                 Label title = label(item.filename(), "file-name");
                 title.setMaxWidth(Double.MAX_VALUE);
                 title.setEllipsisString("…");
-                VBox titles = new VBox(2, title, label(item.sizeText() + " · " + format(item), "meta"));
+                VBox titles = new VBox(2, title, label(item.sizeText() + ", " + format(item), "meta"));
                 HBox.setHgrow(titles, Priority.ALWAYS);
                 titles.setMinWidth(0);
                 setGraphic(row(fileIcon(format(item), 16), titles));
@@ -125,8 +127,8 @@ public final class DocumentsView {
         VBox.setVgrow(preview, Priority.ALWAYS);
 
         ToggleGroup details = new ToggleGroup();
-        resultTab.getStyleClass().add("pill-tab");
-        textTab.getStyleClass().add("pill-tab");
+        resultTab.getStyleClass().add("section-tab");
+        textTab.getStyleClass().add("section-tab");
         resultTab.setToggleGroup(details);
         textTab.setToggleGroup(details);
         resultTab.setSelected(true);
@@ -141,7 +143,6 @@ public final class DocumentsView {
         for (int i = 0; i < captions.length; i++) {
             metadata.addRow(i, label(captions[i], "meta"), values[i]);
         }
-        result.getStyleClass().add("result-box");
         notification.setWrapText(true);
         notification.managedProperty().bind(notification.visibleProperty());
         notification.setVisible(false);
@@ -153,6 +154,9 @@ public final class DocumentsView {
         analyzeRight.setMaxWidth(Double.MAX_VALUE);
         ScrollPane scroll = new ScrollPane(resultPane);
         scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        resultPane.setMinWidth(0);
+        result.setMinWidth(0);
         scroll.getStyleClass().add("detail-scroll");
         detail.getChildren().setAll(scroll, extractedText);
         VBox.setVgrow(detail, Priority.ALWAYS);
@@ -218,7 +222,7 @@ public final class DocumentsView {
         count.setText(found + " " + word + suffix);
         if (found == 0) list.setPlaceholder(placeholder(all.isEmpty() ? "Документов пока нет.\nЗагрузите первый файл."
                 : "По этому запросу ничего не найдено."));
-        state.summary("Документов: " + all.size() + " · Выбрано: " + (selected() == null ? 0 : 1));
+        state.summary("Документов: " + all.size() + ", Выбрано: " + (selected() == null ? 0 : 1));
     }
 
     private void updateSelection() {
@@ -287,9 +291,22 @@ public final class DocumentsView {
         if (fields != null) {
             TableView<List<String>> fieldTable = new TableView<>();
             table(fieldTable, "Поля не найдены.");
+            fieldTable.getStyleClass().add("analysis-fields");
+            fieldTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+            fieldTable.setFixedCellSize(-1);
+            fieldTable.setMinWidth(0);
+            Text measure = new Text();
+            measure.setFont(Font.font("Inter", 14));
             for (int i = 0; i < fields.columns().size(); i++) {
                 int index = i;
-                fieldTable.getColumns().add(column(fields.columns().get(i), 90, field -> {
+                String heading = fields.columns().get(i);
+                measure.setText(heading.toUpperCase(Locale.ROOT));
+                double width = measure.getLayoutBounds().getWidth();
+                for (List<String> field : fields.rows()) {
+                    measure.setText(field.get(index));
+                    width = Math.max(width, measure.getLayoutBounds().getWidth());
+                }
+                fieldTable.getColumns().add(column(heading, Math.max(90, Math.ceil(width) + 32), field -> {
                     Label value = label(field.get(index));
                     value.setMaxWidth(Double.MAX_VALUE);
                     value.setTooltip(new Tooltip(value.getText()));
@@ -297,7 +314,7 @@ public final class DocumentsView {
                 }));
             }
             fieldTable.getItems().setAll(fields.rows());
-            fieldTable.setPrefHeight(32 + 36 * Math.max(2, Math.min(7, fields.rows().size())));
+            fieldTable.setPrefHeight(48 + 36 * Math.max(2, Math.min(7, fields.rows().size())));
             result.getChildren().addAll(label("Извлечённые поля", "subheading"), fieldTable);
         }
         extractedText.setText(extraction == null ? "" : extraction);
@@ -367,7 +384,7 @@ public final class DocumentsView {
         system.setOnAction(event -> open.fire());
         Label title = label(doc.filename(), "subheading");
         title.setWrapText(true);
-        return centered(fileIcon(format, 48), title, label(size(doc) + " · " + date(doc.uploadedAt()), "meta", "mono"),
+        return centered(fileIcon(format, 48), title, label(size(doc) + ", " + date(doc.uploadedAt()), "meta", "mono"),
                 status(doc), body, system);
     }
 
@@ -379,7 +396,7 @@ public final class DocumentsView {
         area.setWrapText(false);
         area.positionCaret(0);
         long lines = text.isEmpty() ? 0 : text.lines().count();
-        HBox stats = row(label("строк: " + lines + " · символов: " + text.codePointCount(0, text.length()), "meta", "mono"));
+        HBox stats = row(label("строк: " + lines + ", символов: " + text.codePointCount(0, text.length()), "meta", "mono"));
         if (output.limited()) stats.getChildren().addAll(spacer(), label("Показаны первые 2 МБ", "meta"));
         VBox result = new VBox(8, stats, area);
         result.getStyleClass().add("text-preview-pane");
@@ -413,10 +430,10 @@ public final class DocumentsView {
 
     private static Label status(DocumentInfo doc) {
         return switch (doc.status()) {
-            case "PROCESSING" -> badge("В обработке", "warning");
-            case "FAILED" -> badge("Ошибка", "error");
-            case "UPLOADED", "PROCESSED" -> badge("Готов", "success");
-            default -> badge("—", "neutral");
+            case "PROCESSING" -> statusLabel("В обработке", "warning");
+            case "FAILED" -> statusLabel("Ошибка", "error");
+            case "UPLOADED", "PROCESSED" -> statusLabel("Готов", "success");
+            default -> statusLabel("—", "neutral");
         };
     }
 }

@@ -9,6 +9,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 
 public class SocketConnection implements Connection {
     private static final long SERVER_ERROR_ID = -1;
@@ -44,10 +45,15 @@ public class SocketConnection implements Connection {
             Response response = (Response) in.readObject();
             if (response.id() == SERVER_ERROR_ID) {
                 closeQuietly();
-            } else if (response.id() != request.id()) {
+                throw new ConnectionException(response.message(), null);
+            }
+            if (response.id() != request.id()) {
                 throw new IOException("Ответ сервера не соответствует запросу");
             }
             return response;
+        } catch (SocketTimeoutException e) {
+            closeQuietly();
+            throw new ConnectionException("Сервер не ответил вовремя", e);
         } catch (IOException | ClassNotFoundException | ClassCastException e) {
             closeQuietly();
             throw new ConnectionException("Нет связи с сервером (" + host + ":" + port + ")", e);

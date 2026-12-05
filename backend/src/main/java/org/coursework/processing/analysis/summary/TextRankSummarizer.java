@@ -24,6 +24,7 @@ public class TextRankSummarizer implements Summarizer {
 	private static final Set<String> STOP_WORDS = Set.of("этот", "этого", "этой", "этом", "быть", "если", "когда", "который", "которая", "которые", "также",
 	    "более", "очень", "может", "можно", "нужно", "через", "между", "после", "перед", "того", "этих", "будет", "были", "было", "была", "есть", "для", "как",
 	    "что", "или", "при", "все", "его", "они", "она", "оно", "где", "чем", "так", "это");
+	private static final Pattern WORD_SEPARATOR = Pattern.compile("[^\\p{L}\\d]+");
 	private static final Pattern CAPTION = Pattern.compile("^(?:Рисунок|Рис\\.|Таблица|Табл\\.|Листинг|Формат:)", Pattern.CASE_INSENSITIVE);
 	private static final Pattern DEPENDS_ON_PREVIOUS = Pattern
 	    .compile("^(?:Они|Он|Она|Оно|Это|Эти|Этот|Эта|Такие|Также|Однако|Поэтому|Тогда|Затем|Кроме|Данн\\p{L}+|Указанн\\p{L}+)\\b");
@@ -31,37 +32,42 @@ public class TextRankSummarizer implements Summarizer {
 	    .compile("[{}\\[\\]<>;=@#$\\\\_*^~`].*[{}\\[\\]<>;=@#$\\\\_*^~`]|\\b(?:function|var|return|public|private|class|import|void|px|http|https|www)\\b"
 	        + "|\\w\\(\\)|\\b[a-z]+[A-Z]\\w*\\(|\\b\\w+\\.\\w+\\(|\\bassert\\w*\\(|://|\\.(?:css|js|html|java|xml)\\b", Pattern.CASE_INSENSITIVE);
 
+	private record Candidate(String sentence, Set<String> words) {
+	}
+
 	@Override
 	public String summarize(String text, List<ExtractedField> fields, int maxSentences) {
 		if (text == null || text.isBlank() || maxSentences <= 0)
 			return "";
 
-		List<String> candidates = pickCandidates(text);
+		List<Candidate> candidates = pickCandidates(text);
 		if (candidates.isEmpty())
 			return fallback(text, fields);
 
-		List<Set<String>> words = candidates.stream().map(TextRankSummarizer::significantWords).toList();
+		List<Set<String>> words = candidates.stream().map(Candidate::words).toList();
 		double[] rank = textRank(words);
 		double[] score = new double[candidates.size()];
 		for (int i = 0; i < score.length; i++) {
-			score[i] = 10 * rank[i] + bonus(candidates.get(i));
+			score[i] = 10 * rank[i] + bonus(candidates.get(i).sentence());
 		}
 
-		List<Integer> chosen = chooseByParts(candidates, score, Math.min(maxSentences, candidates.size()));
+		List<Integer> chosen = chooseByParts(words, score, Math.min(maxSentences, candidates.size()));
 		if (chosen.isEmpty())
 			return fallback(text, fields);
-		return chosen.stream().sorted().map(i -> withEnding(candidates.get(i))).collect(Collectors.joining(" "));
+		return chosen.stream().sorted().map(i -> withEnding(candidates.get(i).sentence())).collect(Collectors.joining(" "));
 	}
 
-	private static List<String> pickCandidates(String text) {
+	private static List<Candidate> pickCandidates(String text) {
 		boolean russian = cyrillicShare(text) >= 0.5;
-		List<String> result = new ArrayList<>();
+		List<Candidate> result = new ArrayList<>();
 		for (String sentence : SentenceSplitter.split(text)) {
 			if (result.size() >= MAX_CANDIDATES)
 				break;
-			if (isUsable(sentence, russian) && significantWords(sentence).size() >= MIN_WORDS) {
-				result.add(sentence);
-			}
+			if (!isUsable(sentence, russian))
+				continue;
+			Set<String> words = significantWords(sentence);
+			if (words.size() >= MIN_WORDS)
+				result.add(new Candidate(sentence, words));
 		}
 		return result;
 	}
@@ -92,14 +98,14 @@ public class TextRankSummarizer implements Summarizer {
 		return bonus;
 	}
 
-	private static List<Integer> chooseByParts(List<String> sentences, double[] score, int count) {
+	private static List<Integer> chooseByParts(List<Set<String>> words, double[] score, int count) {
 		List<Integer> chosen = new ArrayList<>();
 		for (int part = 0; part < count; part++) {
-			int from = part * sentences.size() / count;
-			int to = (part + 1) * sentences.size() / count;
+			int from = part * words.size() / count;
+			int to = (part + 1) * words.size() / count;
 			int best = -1;
 			for (int i = from; i < to; i++) {
-				if (!duplicatesChosen(sentences, chosen, i) && (best < 0 || score[i] > score[best]))
+				if (!duplicatesChosen(words, chosen, i) && (best < 0 || score[i] > score[best]))
 					best = i;
 			}
 			if (best >= 0)
@@ -112,26 +118,36 @@ public class TextRankSummarizer implements Summarizer {
 		for (int i : byScore) {
 			if (chosen.size() >= count)
 				break;
-			if (!chosen.contains(i) && !duplicatesChosen(sentences, chosen, i))
+			if (!chosen.contains(i) && !duplicatesChosen(words, chosen, i))
 				chosen.add(i);
 		}
 		return chosen;
 	}
 
-	private static boolean duplicatesChosen(List<String> sentences, List<Integer> chosen, int candidate) {
-		Set<String> words = significantWords(sentences.get(candidate));
-		for (int other : chosen) {
-			Set<String> common = new HashSet<>(words);
-			common.retainAll(significantWords(sentences.get(other)));
-			if (common.size() >= DUPLICATE_SHARE * Math.min(words.size(), significantWords(sentences.get(other)).size()))
+	private static boolean duplicatesChosen(List<Set<String>> words, List<Integer> chosen, int candidate) {
+		Set<String> candidateWords = words.get(candidate);
+		for (int index : chosen) {
+			Set<String> other = words.get(index);
+			if (sharedWordCount(candidateWords, other) >= DUPLICATE_SHARE * Math.min(candidateWords.size(), other.size()))
 				return true;
 		}
 		return false;
 	}
 
+	private static int sharedWordCount(Set<String> first, Set<String> second) {
+		Set<String> smaller = first.size() <= second.size() ? first : second;
+		Set<String> larger = smaller == first ? second : first;
+		int count = 0;
+		for (String word : smaller) {
+			if (larger.contains(word))
+				count++;
+		}
+		return count;
+	}
+
 	private static Set<String> significantWords(String sentence) {
 		Set<String> result = new HashSet<>();
-		for (String word : sentence.toLowerCase(Locale.ROOT).split("[^\\p{L}\\d]+")) {
+		for (String word : WORD_SEPARATOR.split(sentence.toLowerCase(Locale.ROOT))) {
 			if (word.length() >= 4 && !STOP_WORDS.contains(word)) {
 				result.add(word.length() > 5 ? word.substring(0, 5) : word);
 			}
@@ -143,32 +159,41 @@ public class TextRankSummarizer implements Summarizer {
 		int n = words.size();
 		double[][] weight = new double[n][n];
 		double[] total = new double[n];
+		double[] wordCountLog = words.stream().mapToDouble(tokens -> Math.log(tokens.size() + 1)).toArray();
 		for (int i = 0; i < n; i++) {
 			for (int j = i + 1; j < n; j++) {
-				Set<String> common = new HashSet<>(words.get(i));
-				common.retainAll(words.get(j));
-				if (common.isEmpty())
+				int common = sharedWordCount(words.get(i), words.get(j));
+				if (common == 0)
 					continue;
-				double w = common.size() / (Math.log(words.get(i).size() + 1) + Math.log(words.get(j).size() + 1));
+				double w = common / (wordCountLog[i] + wordCountLog[j]);
 				weight[i][j] = w;
 				weight[j][i] = w;
 				total[i] += w;
 				total[j] += w;
 			}
 		}
+		for (int i = 0; i < n; i++) {
+			for (int j = 0; j < n; j++) {
+				if (weight[i][j] > 0)
+					weight[i][j] /= total[j];
+			}
+		}
+
 		double[] rank = new double[n];
+		double[] next = new double[n];
 		Arrays.fill(rank, 1.0 / n);
 		for (int step = 0; step < RANK_ITERATIONS; step++) {
-			double[] next = new double[n];
 			for (int i = 0; i < n; i++) {
 				double sum = 0;
 				for (int j = 0; j < n; j++) {
-					if (weight[j][i] > 0)
-						sum += weight[j][i] / total[j] * rank[j];
+					if (weight[i][j] > 0)
+						sum += weight[i][j] * rank[j];
 				}
 				next[i] = (1 - DAMPING) / n + DAMPING * sum;
 			}
+			double[] previous = rank;
 			rank = next;
+			next = previous;
 		}
 		double max = Arrays.stream(rank).max().orElse(1);
 		for (int i = 0; i < n; i++)

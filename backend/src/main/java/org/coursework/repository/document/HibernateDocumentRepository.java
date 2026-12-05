@@ -37,17 +37,15 @@ public class HibernateDocumentRepository implements DocumentRepository {
 		}
 
 		try {
-			Document[] result = new Document[1];
-			sessionFactory.inTransaction(session -> {
+			return sessionFactory.fromTransaction(session -> {
 				User owner = session.getReference(User.class, data.ownerId());
 				Document doc = new Document(owner, data.originalFilename(), data.format(), data.sizeBytes(), data.sha256(), data
 				    .storageKey(), DocumentStatus.UPLOADED, Instant.now(), findType(session, DocumentType.UNKNOWN));
 
 				session.persist(doc);
 				session.flush();
-				result[0] = doc;
+				return doc;
 			});
-			return result[0];
 		} catch (ConstraintViolationException e) {
 			switch (e.getKind()) {
 				case NOT_NULL -> throw new NullParametersException("Отсутствуют необходимые поля", e);
@@ -71,6 +69,10 @@ public class HibernateDocumentRepository implements DocumentRepository {
 				}
 				String content = documentText == null ? "" : documentText;
 				DocumentText stored = findStoredText(session, document);
+				if (textSource == TextSource.LAYER
+				    && (document.getStatus() == DocumentStatus.PROCESSING || stored != null && stored.getSource() == TextSource.OCR)) {
+					return;
+				}
 				if (stored == null) {
 					session.persist(new DocumentText(document, content, textSource));
 				} else {

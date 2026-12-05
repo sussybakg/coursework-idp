@@ -35,7 +35,8 @@ public class DeleteUserAction implements Action {
 		}
 		Principal deletedUser = userService.deleteByUsername(username);
 		log.info("Удален пользователь с username = {}", username);
-		return DispatchResult.withChange(request, "Успешно удален пользователь с username = " + username, null, new SessionChange.DeleteUser(deletedUser));
+		return DispatchResult.withChange(request, "Успешно удален пользователь с username = " + username, null,
+		    new SessionChange.InvalidateUserSessions(deletedUser.id()));
 	}
 
 	@Override

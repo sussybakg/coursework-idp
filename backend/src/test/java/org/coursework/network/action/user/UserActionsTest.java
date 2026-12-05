@@ -74,8 +74,7 @@ class UserActionsTest {
 	@DisplayName("ListUsersAction: возвращает JSON из mapper")
 	void listUsers() {
 		String lastLogin = "2026-12-06T09:30:00Z";
-		when(userService.findAll()).thenReturn(List.of(
-		    new UserDTO(1, "admin", "ADMIN", null, lastLogin), new UserDTO(2, "bob", "USER")));
+		when(userService.findAll()).thenReturn(List.of(new UserDTO(1, "admin", "ADMIN", null, lastLogin), new UserDTO(2, "bob", "USER")));
 		when(userMapper.usersToJson(any())).thenReturn("[\"json\"]");
 		ListUsersAction action = new ListUsersAction(userService, userMapper);
 
@@ -83,8 +82,7 @@ class UserActionsTest {
 
 		assertTrue(result.response().success());
 		assertEquals("[\"json\"]", result.response().data());
-		verify(userMapper).usersToJson(List.of(
-		    new UserDTO(1, "admin", "ADMIN", true, lastLogin), new UserDTO(2, "bob", "USER", false, null)));
+		verify(userMapper).usersToJson(List.of(new UserDTO(1, "admin", "ADMIN", true, lastLogin), new UserDTO(2, "bob", "USER", false, null)));
 		assertEquals(Permission.USER_MANAGE, action.getPermission());
 	}
 
@@ -149,6 +147,7 @@ class UserActionsTest {
 		DispatchResult result = action.execute(REQUEST, new RequestContext(ADMIN));
 
 		assertTrue(result.response().success());
+		assertEquals(new SessionChange.InvalidateUserSessions(2), result.sessionChange());
 		assertEquals(Permission.USER_MANAGE, action.getPermission());
 	}
 
@@ -162,7 +161,7 @@ class UserActionsTest {
 	}
 
 	@Test
-	@DisplayName("DeleteUserAction: успешное удаление возвращает SessionChange.DeleteUser")
+	@DisplayName("DeleteUserAction: успешное удаление возвращает SessionChange.InvalidateUserSessions")
 	void deleteOk() {
 		when(userMapper.readUsername(any())).thenReturn("bob");
 		when(userService.deleteByUsername("bob")).thenReturn(BOB);
@@ -171,7 +170,7 @@ class UserActionsTest {
 		DispatchResult result = action.execute(REQUEST, new RequestContext(ADMIN));
 
 		assertTrue(result.response().success());
-		assertInstanceOf(SessionChange.DeleteUser.class, result.sessionChange());
+		assertInstanceOf(SessionChange.InvalidateUserSessions.class, result.sessionChange());
 		assertEquals(Permission.USER_MANAGE, action.getPermission());
 	}
 

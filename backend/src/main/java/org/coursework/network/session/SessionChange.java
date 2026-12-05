@@ -9,7 +9,7 @@ public sealed interface SessionChange {
 	record Authenticate(Principal principal) implements SessionChange {
 	}
 
-	record DeleteUser(Principal principal) implements SessionChange {
+	record InvalidateUserSessions(long userId) implements SessionChange {
 	}
 
 	record Logout() implements SessionChange {

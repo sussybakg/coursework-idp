@@ -13,6 +13,7 @@ import java.util.Set;
 import javafx.scene.image.Image;
 import org.coursework.client.document.DocumentApi;
 import org.coursework.client.document.DocumentInfo;
+import org.coursework.client.network.ConnectionException;
 import org.coursework.client.ui.common.ReviewFiles;
 
 record DocumentPreview(Mode mode, String text, Image image, boolean limited, String error) {
@@ -45,6 +46,8 @@ record DocumentPreview(Mode mode, String text, Image image, boolean limited, Str
                 if (extension.equals("docx") && looksBinary(decoded)) return placeholder();
                 return new DocumentPreview(Mode.TEXT, decoded, null, limited, null);
             }
+        } catch (ConnectionException exception) {
+            throw exception;
         } catch (IOException | RuntimeException exception) {
             return new DocumentPreview(Mode.ERROR, null, null, false,
                     exception.getMessage() == null ? "Файл недоступен." : exception.getMessage());
