@@ -5,15 +5,13 @@ COPY pom.xml                  pom.xml
 COPY protocol/pom.xml         protocol/pom.xml
 COPY backend/pom.xml          backend/pom.xml
 
-RUN mvn -B -q -pl backend -am dependency:go-offline \
-        -DskipTests -Dcheckstyle.skip -Dpmd.skip \
-        -Dspotless.check.skip=true -Djacoco.skip=true
+COPY client/pom.xml           client/pom.xml
 
 COPY protocol/src             protocol/src
 COPY backend/src              backend/src
 
 RUN mvn -B -q -pl backend -am package dependency:copy-dependencies \
-        -DoutputDirectory=target/lib \
+        -DoutputDirectory=target/lib -DincludeScope=runtime \
         -DskipTests -Dcheckstyle.skip -Dpmd.skip \
         -Dspotless.check.skip=true -Djacoco.skip=true
 
@@ -27,7 +25,7 @@ WORKDIR /app
 
 COPY --from=build /build/backend/target/backend-1.0-SNAPSHOT.jar  app.jar
 COPY --from=build /build/backend/target/lib                       lib
-COPY backend/ocr_models                                          ocr_models
+COPY backend/ocr_models                                          backend/ocr_models
 
 ENV SERVER_PORT=6666 \
     STORAGE_DIR=/data/uploads \

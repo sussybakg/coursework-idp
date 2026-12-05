@@ -88,8 +88,7 @@ public class App {
 			serverConfig = ServerConfig.get();
 			ocrConfig = OcrConfig.get();
 		} catch (BadEnvVariableException e) {
-			log.error("Ошибка чтения переменных окружения", e);
-			return;
+			throw new IllegalStateException("Ошибка чтения переменных окружения", e);
 		}
 		try (SessionFactory sessionFactory = HibernateConfiguration.get()) {
 			Server server = createServer(sessionFactory, serverConfig, ocrConfig);
