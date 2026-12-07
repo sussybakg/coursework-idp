@@ -40,6 +40,7 @@ import org.coursework.network.action.user.LoginAction;
 import org.coursework.network.action.user.UpdateUserAction;
 import org.coursework.network.action.user.LogoutAction;
 import org.coursework.network.action.user.RegisterAction;
+import org.coursework.network.action.settings.OcrSettingsAction;
 import org.coursework.network.dispatch.ExceptionTranslator;
 import org.coursework.network.dispatch.RequestDispatcher;
 import org.coursework.network.protocol.Operation;
@@ -61,6 +62,7 @@ import org.coursework.repository.reference.HibernateReferenceDataRepository;
 import org.coursework.repository.reference.ReferenceDataRepository;
 import org.coursework.repository.report.HibernateReportRepository;
 import org.coursework.repository.report.ReportRepository;
+import org.coursework.repository.settings.HibernateOcrSettingsRepository;
 import org.coursework.repository.user.HibernateUserRepository;
 import org.coursework.repository.user.UserRepository;
 import org.coursework.security.RolePermissionRegistry;
@@ -70,6 +72,7 @@ import org.coursework.service.document.DocumentService;
 import org.coursework.service.document.DocumentTextService;
 import org.coursework.service.document.OcrJobService;
 import org.coursework.service.report.ReportService;
+import org.coursework.service.settings.OcrSettingsService;
 import org.coursework.service.user.UserService;
 import org.coursework.storage.LocalDocumentStorage;
 import org.coursework.storage.OrphanDocumentGC;
@@ -119,7 +122,8 @@ public class App {
 		DocumentMapper documentMapper = new DocumentMapper(json);
 
 		PaddleOcr paddleOcr = createOcr(ocrConfig);
-		OcrJobService ocrJobService = new OcrJobService(documentRepository, documentStorage, new PdfOcrExtractor(paddleOcr));
+		OcrSettingsService ocrSettings = new OcrSettingsService(new HibernateOcrSettingsRepository(sessionFactory, json), ocrConfig.settings());
+		OcrJobService ocrJobService = new OcrJobService(documentRepository, documentStorage, new PdfOcrExtractor(paddleOcr, ocrSettings::current));
 		DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper, ocrJobService);
 		DocumentTextService textService = new DocumentTextService(documentService, documentRepository, documentStorage, new TextExtractorRegistry(serverConfig
 		    .documentCharset()));
@@ -138,6 +142,9 @@ public class App {
 		actions.putAll(documentActions(documentService, textService, analysisService, documentMapper));
 		actions.putAll(reportActions(reportService, reportMapper, documentMapper));
 		actions.put(Operation.GET_AUDIT_LOG, new GetAuditLogAction(auditService, json));
+		OcrSettingsAction ocrSettingsAction = new OcrSettingsAction(ocrSettings, json);
+		actions.put(Operation.GET_OCR_SETTINGS, ocrSettingsAction);
+		actions.put(Operation.UPDATE_OCR_SETTINGS, ocrSettingsAction);
 		RequestDispatcher dispatcher = new RequestDispatcher(actions, permissions, new ExceptionTranslator(), auditService, json);
 
 		OrphanDocumentGC collector = new OrphanDocumentGC(documentRepository, documentStorage, serverConfig.storageGracePeriod(), serverConfig

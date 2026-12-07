@@ -28,5 +28,7 @@ public enum Operation {
     GET_REPORT_LIST,
     DELETE_REPORT,
 
-    GET_AUDIT_LOG
+    GET_AUDIT_LOG,
+    GET_OCR_SETTINGS,
+    UPDATE_OCR_SETTINGS
 }

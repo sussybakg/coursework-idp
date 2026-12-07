@@ -5,7 +5,7 @@ import static org.coursework.processing.ocr.util.Geometry.clamp;
 import java.util.ArrayList;
 import java.util.List;
 import nu.pattern.OpenCV;
-import org.coursework.config.OcrConfig;
+import org.coursework.network.protocol.OcrSettings;
 import org.coursework.processing.ocr.util.Bounds;
 import org.coursework.processing.ocr.util.Geometry;
 import org.coursework.processing.ocr.util.ImageConverter;
@@ -41,15 +41,15 @@ public class OcrDetector {
 	private final double minBoxSize;
 	private final int maxCandidates;
 
-	public OcrDetector(OnnxModel model, OcrConfig config) {
+	public OcrDetector(OnnxModel model, Normalization normalization, OcrSettings settings) {
 		this.model = model;
-		this.normalization = Normalization.of(config.detMean(), config.detStd());
-		this.maxSide = config.detMaxSide();
-		this.binaryThreshold = config.detThresh();
-		this.boxThreshold = config.boxThresh();
-		this.unclipRatio = config.unclipRatio();
-		this.minBoxSize = config.minSize();
-		this.maxCandidates = config.maxCandidates();
+		this.normalization = normalization;
+		this.maxSide = settings.detMaxSide();
+		this.binaryThreshold = settings.detThresh();
+		this.boxThreshold = settings.boxThresh();
+		this.unclipRatio = settings.unclipRatio();
+		this.minBoxSize = settings.minSize();
+		this.maxCandidates = settings.maxCandidates();
 	}
 
 	public List<Point[]> detect(Mat image) {

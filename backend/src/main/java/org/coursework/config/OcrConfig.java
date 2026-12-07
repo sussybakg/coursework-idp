@@ -2,6 +2,7 @@ package org.coursework.config;
 
 import java.nio.file.Path;
 import java.util.List;
+import org.coursework.network.protocol.OcrSettings;
 
 public record OcrConfig(float dropScore, int recH, int recMinW, List<Float> recMean, List<Float> recStd, int detMaxSide, double detThresh, double boxThresh,
     double unclipRatio, double minSize, int maxCandidates, List<Float> detMean, List<Float> detStd, Path detPath, Path recPath, Path dictPath) {
@@ -10,6 +11,10 @@ public record OcrConfig(float dropScore, int recH, int recMinW, List<Float> recM
 		recStd = List.copyOf(recStd);
 		detMean = List.copyOf(detMean);
 		detStd = List.copyOf(detStd);
+	}
+
+	public OcrSettings settings() {
+		return new OcrSettings(Double.parseDouble(Float.toString(dropScore)), detThresh, boxThresh, detMaxSide, unclipRatio, minSize, maxCandidates);
 	}
 
 	public static OcrConfig get() {

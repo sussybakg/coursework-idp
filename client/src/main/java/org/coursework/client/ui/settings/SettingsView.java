@@ -40,6 +40,7 @@ public final class SettingsView {
     private final TableView<EnvEntry> table = new TableView<>(entries);
     private final Button save = button("Сохранить", "primary");
     private final Button cancel = button("Отменить", "secondary");
+    private final Button ocrSettings = button("Параметры OCR", "secondary");
     private final Label missing = label("", "meta", "warning-text");
     private final HBox confirmation = row();
     private final HBox banner = row();
@@ -55,7 +56,7 @@ public final class SettingsView {
         root.getStyleClass().add("page");
         Button reference = button("Справочник переменных", "secondary");
         reference.setOnAction(event -> showReference());
-        HBox toolbar = row(label("Настройки", "heading"), spacer(), reference, save, cancel);
+        HBox toolbar = row(label("Настройки", "heading"), spacer(), ocrSettings, reference, save, cancel);
 
         table(table, "Переменных пока нет. Добавьте первую.");
         table.setFixedCellSize(-1);
@@ -79,7 +80,7 @@ public final class SettingsView {
         add.getStyleClass().add("add-variable");
         add.setGraphic(icon(PLUS, 16, "#2563EB"));
         add.setOnAction(event -> add());
-        Label pathLabel = label(file.path().toString(), "meta", "mono-path");
+        Label pathLabel = label(file.path().toString(), "meta");
         pathLabel.setWrapText(true);
         HBox pathRow = row(label("Файл", "meta"), pathLabel);
         VBox footer = new VBox(5, pathRow, missing, confirmation);
@@ -102,7 +103,7 @@ public final class SettingsView {
         TableView<EnvReference.Variable> variables = new TableView<>();
         table(variables, "Нет переменных.");
         variables.getColumns().setAll(List.of(
-                column("Переменная", 255, variable -> referenceCell(variable.name(), "mono")),
+                column("Переменная", 255, variable -> referenceCell(variable.name())),
                 column("По умолчанию", 230, variable -> referenceCell(variable.defaultValue())),
                 column("Назначение", 365, variable -> referenceCell(variable.description()))));
         variables.getItems().setAll(EnvReference.VARIABLES);
@@ -110,15 +111,15 @@ public final class SettingsView {
 
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle("Справочник переменных окружения");
-        dialog.setHeaderText("Значения применяются после перезапуска соответствующего приложения");
+        dialog.setHeaderText("Значения из файла читаются при запуске. Настройки OCR, сохранённые на сервере, имеют приоритет.");
         dialog.getDialogPane().setContent(variables);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         dialog.setResizable(true);
         Dialogs.attach(dialog, root).showAndWait();
     }
 
-    private static Label referenceCell(String text, String... classes) {
-        Label cell = label(text, classes);
+    private static Label referenceCell(String text) {
+        Label cell = label(text);
         cell.setMaxWidth(Double.MAX_VALUE);
         cell.setTooltip(new Tooltip(text));
         return cell;
@@ -126,6 +127,7 @@ public final class SettingsView {
 
     public Parent root() { return root; }
     public PageState state() { return state; }
+    public void onOcrSettings(Runnable action) { ocrSettings.setOnAction(event -> action.run()); }
     public boolean isDirty() { return edited > 0; }
 
     public void handleShortcut(KeyEvent event) {

@@ -3,6 +3,8 @@ package org.coursework.processing.extractors;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import lombok.extern.log4j.Log4j2;
 import org.apache.pdfbox.Loader;
@@ -12,6 +14,7 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.coursework.exception.document.OcrException;
+import org.coursework.network.protocol.OcrSettings;
 import org.coursework.processing.ocr.Line;
 import org.coursework.processing.ocr.PaddleOcr;
 import org.coursework.processing.ocr.util.ImageConverter;
@@ -27,19 +30,28 @@ public class PdfOcrExtractor implements TextExtractor {
 	private static final int MAX_RENDER_SIDE = 4096;
 	private static final int HEAP_BYTES_PER_RENDER_PIXEL = 32;
 
-	private final PaddleOcr paddleOcr;
+	private final Supplier<Function<Mat, List<Line>>> recognizer;
 
 	public PdfOcrExtractor(PaddleOcr paddleOcr) {
-		this.paddleOcr = paddleOcr;
+		this(() -> paddleOcr::recognize);
+	}
+
+	public PdfOcrExtractor(PaddleOcr paddleOcr, Supplier<OcrSettings> settings) {
+		this(() -> paddleOcr.forSettings(settings.get()));
+	}
+
+	private PdfOcrExtractor(Supplier<Function<Mat, List<Line>>> recognizer) {
+		this.recognizer = recognizer;
 	}
 
 	@Override
 	public String extract(byte[] content) {
+		Function<Mat, List<Line>> recognize = recognizer.get();
 		StringBuilder text = new StringBuilder();
 		try (PDDocument document = Loader.loadPDF(content, "", null, null, IOUtils.createTempFileOnlyStreamCache())) {
 			int pages = document.getNumberOfPages();
 			for (int page = 0; page < pages; page++) {
-				text.append(recognizePage(document, page)).append('\n');
+				text.append(recognizePage(document, page, recognize)).append('\n');
 				log.info("Страница {}/{} готова", page + 1, pages);
 			}
 		} catch (IOException e) {
@@ -48,10 +60,10 @@ public class PdfOcrExtractor implements TextExtractor {
 		return text.toString();
 	}
 
-	private String recognizePage(PDDocument document, int page) throws IOException {
+	private static String recognizePage(PDDocument document, int page, Function<Mat, List<Line>> recognize) throws IOException {
 		Mat mat = renderPage(document, page);
 		try {
-			List<Line> lines = paddleOcr.recognize(mat);
+			List<Line> lines = recognize.apply(mat);
 			return TextCleaner.cleanLines(LineAssembler.assemble(lines));
 		} finally {
 			mat.release();

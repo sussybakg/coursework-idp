@@ -56,7 +56,7 @@ public final class DocumentsPresenter {
         });
         List<MenuItem> actions = new ArrayList<>();
         actions.add(action("Обновить список", () -> refresh(null)));
-        actions.add(action("Скачать документ…", () -> {
+        actions.add(action("Скачать документ", () -> {
             DocumentInfo document = view.selected();
             if (document == null) return;
             Path target = ReviewFiles.choose(view.root(), "Скачать документ", document.filename());
@@ -67,7 +67,7 @@ public final class DocumentsPresenter {
             actions.add(action("Показать краткое содержание", this::summarize));
             actions.add(action("Найти дубликаты", this::duplicates));
         }
-        if (permissions.contains("DOCUMENT_DELETE")) actions.add(action("Удалить документ…", this::delete));
+        if (permissions.contains("DOCUMENT_DELETE")) actions.add(action("Удалить документ", this::delete));
         view.installActions(actions);
         refresh(null);
     }

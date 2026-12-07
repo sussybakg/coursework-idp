@@ -62,7 +62,7 @@ public final class DocumentsView {
     private final ScrollPane resultScroll = new ScrollPane(resultPane);
     private final Label formatValue = new Label();
     private final Label sizeValue = new Label();
-    private final Label dateValue = label("", "mono");
+    private final Label dateValue = new Label();
     private final Label statusValue = new Label();
     private final VBox result = new VBox(6);
     private final Label notification = label("", "meta");
@@ -74,7 +74,7 @@ public final class DocumentsView {
     private final ToggleButton textTab = new ToggleButton("Текст");
     final Button report = button("Отчёт", "secondary");
     final Button open = button("Открыть", "ghost");
-    final Button upload = button("Загрузить…", "primary");
+    final Button upload = button("Загрузить", "primary");
     final Button analyzeRight = button("Анализировать", "primary");
     private final Set<String> permissions;
     private final boolean allowAnalysis;
@@ -347,7 +347,7 @@ public final class DocumentsView {
             fieldTable.setFixedCellSize(-1);
             fieldTable.setMinWidth(0);
             Text measure = new Text();
-            measure.setFont(Font.font("Inter", 14));
+            measure.setFont(Font.font("LINE Seed JP", 13));
             for (int i = 0; i < fields.columns().size(); i++) {
                 int index = i;
                 String heading = fields.columns().get(i);
@@ -435,7 +435,7 @@ public final class DocumentsView {
         system.setOnAction(event -> open.fire());
         Label title = label(doc.filename(), "subheading");
         title.setWrapText(true);
-        return centered(fileIcon(format, 48), title, label(size(doc) + ", " + date(doc.uploadedAt()), "meta", "mono"),
+        return centered(fileIcon(format, 48), title, label(size(doc) + ", " + date(doc.uploadedAt()), "meta"),
                 status(doc), body, system);
     }
 
@@ -447,7 +447,7 @@ public final class DocumentsView {
         area.setWrapText(false);
         area.positionCaret(0);
         long lines = text.isEmpty() ? 0 : text.lines().count();
-        HBox stats = row(label("строк: " + lines + ", символов: " + text.codePointCount(0, text.length()), "meta", "mono"));
+        HBox stats = row(label("строк: " + lines + ", символов: " + text.codePointCount(0, text.length()), "meta"));
         if (output.limited()) stats.getChildren().addAll(spacer(), label("Показаны первые 2 МБ", "meta"));
         VBox result = new VBox(8, stats, area);
         result.getStyleClass().add("text-preview-pane");

@@ -54,7 +54,7 @@ public class UserManagementView {
                 column("Пользователь", 280, user -> label(user.username(), "username")),
                 column("Роль", 290, user -> new Label(user.roleLabel())),
                 column("Статус", 150, UserManagementView::status),
-                column("Последний вход", 220, user -> label(lastLogin(user.lastLogin()), "mono"))));
+                column("Последний вход", 220, user -> label(lastLogin(user.lastLogin())))));
         VBox.setVgrow(table, Priority.ALWAYS);
         table.setRowFactory(ignored -> new TableRow<>() {
             @Override

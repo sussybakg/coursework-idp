@@ -21,7 +21,7 @@ import org.coursework.service.audit.AuditService;
 public class RequestDispatcher {
 	private static final String GUEST_NAME = "гость";
 	private static final Set<Operation> SILENT = EnumSet.of(Operation.GET_DOCUMENT_STATUS, Operation.GET_DOCUMENT_LIST, Operation.GET_REPORT_LIST,
-	    Operation.GET_AUDIT_LOG, Operation.DISCONNECT);
+	    Operation.GET_AUDIT_LOG, Operation.GET_OCR_SETTINGS, Operation.DISCONNECT);
 
 	private final Map<Operation, Action> actions;
 	private final RolePermissionRegistry rolePermissionRegistry;

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.coursework.client.network.Connection;
+import org.coursework.client.network.DownloadResult;
 import org.coursework.client.network.JsonObject;
 import org.coursework.client.user.OperationResult;
 import org.coursework.network.protocol.Operation;
@@ -106,32 +107,6 @@ public class RemoteDocumentApi implements DocumentApi {
         } catch (IllegalArgumentException e) {
             return StatusResult.failure("Неожиданный ответ сервера: " + e.getMessage());
         }
-    }
-
-    @Override
-    public OperationResult createReport(String storageKey, boolean ocr) {
-        return OperationResult.from(connection.send(Operation.CREATE_REPORT, analysis(storageKey, ocr))).unwrap("id");
-    }
-
-    @Override
-    public List<ReportInfo> listReports() {
-        Response response = connection.send(Operation.GET_REPORT_LIST, "");
-        if (!response.success()) throw new IllegalStateException(response.message());
-        return DocumentJson.parseReports(response.data());
-    }
-
-    @Override
-    public OperationResult deleteReport(long reportId) {
-        return OperationResult.from(connection.send(Operation.DELETE_REPORT, JsonObject.of(Map.of("id", reportId))));
-    }
-
-    @Override
-    public DownloadResult exportReport(long reportId) {
-        Response response = connection.send(Operation.EXPORT, JsonObject.of(Map.of("id", reportId)));
-        if (!response.success()) return DownloadResult.failure(response.message());
-        byte[] content = response.payload();
-        if (content == null || content.length == 0) return DownloadResult.failure("Сервер не передал файл отчёта");
-        return new DownloadResult(true, response.message(), response.data(), content);
     }
 
     private static String key(String storageKey) {

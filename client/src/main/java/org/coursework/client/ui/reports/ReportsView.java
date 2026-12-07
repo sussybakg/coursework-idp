@@ -21,7 +21,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.coursework.client.document.DocumentInfo;
-import org.coursework.client.document.ReportInfo;
+import org.coursework.client.report.ReportInfo;
 import org.coursework.client.ui.common.Dialogs;
 import org.coursework.client.ui.common.PageState;
 import org.coursework.client.ui.common.ReviewFiles;
@@ -52,7 +52,7 @@ public final class ReportsView {
         table.getColumns().setAll(List.of(
                 column("Название", 320, report -> new Label(report.title())),
                 column("Документ", 280, report -> new Label(sourceName(report))),
-                column("Дата", 145, report -> label(date(report.createdAt()), "mono")),
+                column("Дата", 145, report -> label(date(report.createdAt()))),
                 column("Статус", 150, ReportsView::status)));
         VBox.setVgrow(table, Priority.ALWAYS);
         table.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> updateDetails());
@@ -131,7 +131,7 @@ public final class ReportsView {
         } else {
             HBox data = row(pair("Название", label(selected.title())),
                     pair("Документ", label(sourceName(selected))),
-                    pair("Дата", label(date(selected.createdAt()), "mono")), pair("Статус", status(selected)));
+                    pair("Дата", label(date(selected.createdAt()))), pair("Статус", status(selected)));
             data.setSpacing(28);
             details.getChildren().setAll(label("Детали выбранного отчёта", "subheading"), data,
                     row(open, download, delete));

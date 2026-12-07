@@ -3,9 +3,9 @@ package org.coursework.client.ui.reports;
 import java.nio.file.Path;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import org.coursework.client.document.DocumentApi;
 import org.coursework.client.document.DocumentInfo;
-import org.coursework.client.document.ReportInfo;
+import org.coursework.client.report.ReportApi;
+import org.coursework.client.report.ReportInfo;
 import org.coursework.client.ui.async.BackgroundExecutor;
 import org.coursework.client.ui.async.NetworkCall;
 import org.coursework.client.ui.common.ReviewFiles;
@@ -14,10 +14,10 @@ import org.coursework.client.user.OperationResult;
 
 public final class ReportsPresenter {
     private final ReportsView view;
-    private final DocumentApi api;
+    private final ReportApi api;
     private final NetworkCall call;
 
-    public ReportsPresenter(ReportsView view, DocumentApi api, BackgroundExecutor executor, Navigator navigator) {
+    public ReportsPresenter(ReportsView view, ReportApi api, BackgroundExecutor executor, Navigator navigator) {
         this.view = view;
         this.api = api;
         this.call = new NetworkCall(executor, navigator, view::setBusy, view::showError);

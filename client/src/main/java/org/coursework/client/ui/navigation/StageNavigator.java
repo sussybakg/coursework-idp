@@ -14,6 +14,8 @@ import javafx.stage.Stage;
 import org.coursework.client.audit.RemoteAuditApi;
 import org.coursework.client.config.ClientConfig;
 import org.coursework.client.document.DocumentApi;
+import org.coursework.client.ocr.RemoteOcrSettingsApi;
+import org.coursework.client.report.ReportApi;
 import org.coursework.client.ui.async.BackgroundExecutor;
 import org.coursework.client.ui.async.FxScheduler;
 import org.coursework.client.ui.audit.AuditLogView;
@@ -25,6 +27,7 @@ import org.coursework.client.ui.main.MainPresenter;
 import org.coursework.client.ui.main.MainView;
 import org.coursework.client.ui.reports.ReportsPresenter;
 import org.coursework.client.ui.reports.ReportsView;
+import org.coursework.client.ui.settings.OcrSettingsDialog;
 import org.coursework.client.ui.settings.SettingsView;
 import org.coursework.client.ui.users.UserManagementPresenter;
 import org.coursework.client.ui.users.UserManagementView;
@@ -34,15 +37,20 @@ public class StageNavigator implements Navigator {
     private static final String RESOURCES = "/org/coursework/client/";
     private final UserApi userApi;
     private final DocumentApi documentApi;
+    private final ReportApi reportApi;
     private final RemoteAuditApi auditApi;
+    private final RemoteOcrSettingsApi ocrSettingsApi;
     private final BackgroundExecutor executor;
     private final Scene scene;
 
-    public StageNavigator(Stage stage, UserApi userApi, DocumentApi documentApi, RemoteAuditApi auditApi,
-                          BackgroundExecutor executor) {
+    public StageNavigator(Stage stage, UserApi userApi, DocumentApi documentApi, ReportApi reportApi,
+                          RemoteAuditApi auditApi,
+                          RemoteOcrSettingsApi ocrSettingsApi, BackgroundExecutor executor) {
         this.userApi = userApi;
         this.documentApi = documentApi;
+        this.reportApi = reportApi;
         this.auditApi = auditApi;
+        this.ocrSettingsApi = ocrSettingsApi;
         this.executor = executor;
         installFonts();
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
@@ -70,7 +78,7 @@ public class StageNavigator implements Navigator {
         ReportsView reports = permissions.contains("CREATE_REPORT")
                 ? new ReportsView(documents == null ? FXCollections.emptyObservableList() : documents.documents())
                 : null;
-        ReportsPresenter reportsPresenter = reports == null ? null : new ReportsPresenter(reports, documentApi, executor, this);
+        ReportsPresenter reportsPresenter = reports == null ? null : new ReportsPresenter(reports, reportApi, executor, this);
         if (reports != null) pages.put("Отчёты", new MainView.Page(reports.root(), reports.state()));
 
         if (permissions.contains("USER_MANAGE")) {
@@ -87,6 +95,8 @@ public class StageNavigator implements Navigator {
         SettingsView settings = null;
         if (permissions.contains("ROLE_MANAGE")) {
             settings = new SettingsView(ClientConfig.envPath());
+            SettingsView settingsView = settings;
+            settings.onOcrSettings(() -> new OcrSettingsDialog(ocrSettingsApi, executor, this).show(settingsView.root()));
             pages.put("Настройки", new MainView.Page(settings.root(), settings.state()));
         }
         MainView main = new MainView(username, pages, settings);
@@ -103,7 +113,7 @@ public class StageNavigator implements Navigator {
     }
 
     private static void installFonts() {
-        for (String file : List.of("Inter-Regular.ttf", "Inter-SemiBold.ttf", "JetBrainsMono-Regular.ttf")) {
+        for (String file : List.of("LINESeedJP-Regular.ttf", "LINESeedJP-Bold.ttf")) {
             var url = StageNavigator.class.getResource(RESOURCES + "fonts/" + file);
             if (url != null) Font.loadFont(url.toExternalForm(), 14);
         }

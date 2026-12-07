@@ -12,7 +12,7 @@ public class ReconnectingConnection implements Connection {
             Operation.GET_DOCUMENT_LIST, Operation.DOWNLOAD_DOCUMENT, Operation.FIND_DUPLICATES,
             Operation.CLASSIFY, Operation.EXTRACT_TEXT, Operation.SUMMARIZE, Operation.EXTRACT_VALUES,
             Operation.GET_DOCUMENT_STATUS, Operation.GET_REPORT_LIST, Operation.GET_AUDIT_LOG,
-            Operation.GET_USER_LIST);
+            Operation.GET_USER_LIST, Operation.GET_OCR_SETTINGS);
 
     private final Connection delegate;
     private String loginData;

@@ -8,11 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import org.coursework.config.OcrConfig;
 import org.coursework.exception.document.OcrException;
+import org.coursework.network.protocol.OcrSettings;
 import org.coursework.processing.ocr.detector.BoxCropper;
 import org.coursework.processing.ocr.detector.OcrDetector;
 import org.coursework.processing.ocr.recognizer.OcrRecognizer;
+import org.coursework.processing.ocr.util.Normalization;
 import org.coursework.processing.ocr.util.OnnxModel;
 import org.opencv.core.Mat;
 import org.opencv.core.Point;
@@ -24,9 +27,9 @@ public class PaddleOcr implements AutoCloseable {
 
 	private final OnnxModel detectionModel;
 	private final OnnxModel recognitionModel;
-	private final OcrDetector detector;
+	private final Normalization detectorNormalization;
 	private final OcrRecognizer recognizer;
-	private final float minScore;
+	private final Function<Mat, List<Line>> defaultRecognizer;
 
 	public PaddleOcr(OcrConfig config) throws OrtException, IOException {
 		List<String> alphabet = loadAlphabet(config.dictPath());
@@ -41,9 +44,9 @@ public class PaddleOcr implements AutoCloseable {
 			}
 			this.detectionModel = detection;
 		}
-		this.detector = new OcrDetector(detectionModel, config);
+		this.detectorNormalization = Normalization.of(config.detMean(), config.detStd());
 		this.recognizer = new OcrRecognizer(recognitionModel, alphabet, config);
-		this.minScore = config.dropScore();
+		this.defaultRecognizer = forSettings(config.settings());
 	}
 
 	private static List<String> loadAlphabet(Path dictionaryPath) throws IOException {
@@ -67,10 +70,20 @@ public class PaddleOcr implements AutoCloseable {
 	}
 
 	public List<Line> recognize(Mat image) {
+		return defaultRecognizer.apply(image);
+	}
+
+	public Function<Mat, List<Line>> forSettings(OcrSettings settings) {
+		OcrDetector detector = new OcrDetector(detectionModel, detectorNormalization, settings);
+		float minScore = (float) settings.dropScore();
+		return image -> recognize(image, detector, minScore);
+	}
+
+	private List<Line> recognize(Mat image, OcrDetector detector, float minScore) {
 		List<Line> lines = new ArrayList<>();
 		for (Point[] box : detector.detect(image)) {
 			Line line = recognizeBox(image, box);
-			if (line != null && isUsable(line)) {
+			if (line != null && !line.text().isBlank() && line.score() >= minScore) {
 				lines.add(line);
 			}
 		}
@@ -87,10 +100,6 @@ public class PaddleOcr implements AutoCloseable {
 		} finally {
 			crop.release();
 		}
-	}
-
-	private boolean isUsable(Line line) {
-		return !line.text().isBlank() && line.score() >= minScore;
 	}
 
 	@Override

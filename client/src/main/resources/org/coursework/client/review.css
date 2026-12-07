@@ -15,7 +15,7 @@
     -review-error: #DC2626;
 
     -fx-background-color: -review-bg;
-    -fx-font-family: "Inter";
+    -fx-font-family: "LINE Seed JP";
     -fx-font-size: 14px;
     -fx-text-fill: -review-text;
     -fx-accent: -review-blue;
@@ -31,17 +31,17 @@
 
 .label, .check-box, .button, .toggle-button { -fx-text-fill: -review-text; }
 .muted, .meta { -fx-text-fill: -review-muted; }
-.meta { -fx-font-size: 12px; }
-.heading { -fx-font-size: 24px; -fx-font-weight: 600; }
-.subheading { -fx-font-size: 18px; -fx-font-weight: 600; }
-.app-title { -fx-font-size: 17px; -fx-font-weight: 600; }
-.strong { -fx-font-weight: 600; }
-.mono, .mono-path, .preview-text, .env-field { -fx-font-family: "JetBrains Mono"; }
-.mono { -fx-font-size: 13px; }
-.mono.meta, .mono-path { -fx-font-size: 12px; }
+.heading { -fx-font-size: 24px; -fx-font-weight: 700; }
+.subheading { -fx-font-size: 18px; -fx-font-weight: 700; }
+.app-title { -fx-font-size: 17px; -fx-font-weight: 700; }
+.strong { -fx-font-weight: 700; }
 .label.error-text { -fx-text-fill: -review-error; }
 .label.warning-text { -fx-text-fill: -review-warning; }
+.analysis-output, .text-area.preview-text, .analysis-fields {
+    -fx-font-size: 13px;
+}
 .analysis-output { -fx-line-spacing: 3px; }
+.tooltip { -fx-font-family: "LINE Seed JP"; -fx-font-size: 14px; }
 
 .top-bar {
     -fx-min-height: 56px;
@@ -60,10 +60,9 @@
 .status-text.success { -fx-text-fill: -review-success; }
 .status-text.warning { -fx-text-fill: -review-warning; }
 .status-text.error { -fx-text-fill: -review-error; }
-.username { -fx-font-size: 15px; -fx-font-weight: 600; }
+.username { -fx-font-size: 15px; -fx-font-weight: 700; }
 .status-label {
-    -fx-font-size: 12px;
-    -fx-font-weight: 600;
+    -fx-font-weight: 700;
     -fx-min-width: -1;
 }
 .status-label.success { -fx-text-fill: -review-success; }
@@ -121,7 +120,7 @@
 .toggle-button.section-tab:hover { -fx-background-color: -review-hover; }
 .toggle-button.section-tab:selected {
     -fx-border-color: transparent transparent -review-blue-hover transparent;
-    -fx-font-weight: 600;
+    -fx-font-weight: 700;
 }
 .button:focused, .toggle-button.section-tab:focused, .check-box:focused > .box {
     -fx-border-color: -review-blue;
@@ -165,7 +164,6 @@
 }
 .text-field.search-field { -fx-padding: 4px 9px 4px 34px; }
 .combo-box-base { -fx-padding: 0 3px; }
-.check-box { -fx-font-size: 12px; }
 .check-box .box {
     -fx-background-color: -review-white;
     -fx-border-color: -review-border;
@@ -199,7 +197,6 @@
 }
 .analysis-options {
     -fx-text-fill: -review-text;
-    -fx-font-size: 13px;
     -fx-font-weight: 500;
     -fx-border-color: -review-border transparent transparent transparent;
 }
@@ -243,8 +240,6 @@
 .preview-error { -fx-padding: 16px; }
 .text-preview-pane { -fx-padding: 18px 24px 24px; }
 .text-area.preview-text {
-    -fx-font-size: 13px;
-    -fx-font-family: "JetBrains Mono";
     -fx-text-fill: -review-text;
     -fx-padding: 0;
     -fx-background-color: -review-white;
@@ -281,6 +276,7 @@
     -fx-table-cell-border-color: transparent;
 }
 .document-list { -fx-border-color: transparent; }
+.document-list .meta { -fx-font-size: 12px; }
 .list-view:focused, .table-view:focused {
     -fx-border-color: -review-blue;
     -fx-border-width: 2px;
@@ -323,9 +319,10 @@
     -fx-alignment: center-left;
     -fx-padding: 0 12px;
     -fx-font-size: 12px;
-    -fx-font-weight: 600;
+    -fx-font-weight: 700;
     -fx-text-fill: -review-muted;
 }
+.table-cell .meta, .table-cell .status-label { -fx-font-size: 13px; }
 .analysis-fields .table-row-cell { -fx-min-height: 36px; }
 .analysis-fields .scroll-bar:horizontal { -fx-pref-height: 12px; }
 .analysis-fields .scroll-bar:horizontal .thumb { -fx-background-color: #A8A29E; }
@@ -381,3 +378,4 @@
 .dialog-pane { -fx-background-color: -review-white; }
 .dialog-pane .button-bar { -fx-padding: 12px 0 0 0; }
 .login-card { -fx-padding: 32px; }
+.ocr-settings-dialog > .button-bar { -fx-padding: 0; }

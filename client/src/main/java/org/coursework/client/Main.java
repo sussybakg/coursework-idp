@@ -9,6 +9,8 @@ import org.coursework.client.document.RemoteDocumentApi;
 import org.coursework.client.network.Connection;
 import org.coursework.client.network.ReconnectingConnection;
 import org.coursework.client.network.SocketConnection;
+import org.coursework.client.ocr.RemoteOcrSettingsApi;
+import org.coursework.client.report.RemoteReportApi;
 import org.coursework.client.ui.async.BackgroundExecutor;
 import org.coursework.client.ui.navigation.StageNavigator;
 import org.coursework.client.user.RemoteUserApi;
@@ -27,7 +29,8 @@ public class Main extends Application {
         userApi = new RemoteUserApi(connection);
         DocumentApi documents = new RemoteDocumentApi(connection, config.maxFileBytes());
         executor = new BackgroundExecutor();
-        StageNavigator navigator = new StageNavigator(stage, userApi, documents, new RemoteAuditApi(connection), executor);
+        StageNavigator navigator = new StageNavigator(stage, userApi, documents, new RemoteReportApi(connection),
+                new RemoteAuditApi(connection), new RemoteOcrSettingsApi(connection), executor);
         stage.setTitle("Обработка документов");
         navigator.showLogin(null);
         stage.show();

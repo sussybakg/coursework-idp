@@ -7,6 +7,7 @@ import org.coursework.model.entity.document.DocumentTypeEntity;
 import org.coursework.model.entity.document.ExtractedFieldEntity;
 import org.coursework.model.entity.document.Report;
 import org.coursework.model.entity.lock.SystemLock;
+import org.coursework.model.entity.settings.OcrSettingsEntity;
 import org.coursework.model.entity.user.RoleEntity;
 import org.coursework.model.entity.user.User;
 import org.hibernate.SessionFactory;
@@ -28,7 +29,7 @@ public final class HibernateConfiguration {
 	private static SessionFactory create(ServerConfig serverConfig) {
 		return new HibernatePersistenceConfiguration("IDP")
 		    .managedClasses(User.class, RoleEntity.class, Document.class, DocumentTypeEntity.class, DocumentText.class, ExtractedFieldEntity.class,
-		        Report.class, AuditLog.class, SystemLock.class)
+		        Report.class, AuditLog.class, SystemLock.class, OcrSettingsEntity.class)
 		    .jdbcUrl(serverConfig.dbUrl()).jdbcCredentials(serverConfig.dbUsername(), serverConfig.dbPassword()).showSql(serverConfig.showSql(), true, false)
 		    .schemaToolingAction(Action.UPDATE).createEntityManagerFactory();
 	}
