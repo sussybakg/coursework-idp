@@ -122,19 +122,24 @@ public final class DocumentsPresenter {
         DocumentInfo document = view.selected();
         if (document == null || waitingForOcr) return;
         boolean ocr = view.useOcr();
-        Runnable analyze = () -> call.run(() -> {
-            String key = document.storageKey();
-            OperationResult classification = api.classify(key, ocr);
-            if (!classification.success()) return new Analysis(null, null, null, classification.message());
-            OperationResult fields = api.extractValues(key, ocr);
-            OperationResult text = api.extractText(key, ocr);
-            String output = "Классификация\n" + format(classification.data());
-            TableData extracted = fields.success() ? TableParser.parse(fields.data(), "Значение") : null;
-            String failure = !fields.success() ? fields.message() : !text.success() ? text.message() : null;
-            return new Analysis(output, extracted, text.success() ? text.data() : null, failure);
-        }, result -> apply(document, result));
-        if (ocr) withOcr(document, analyze);
+        boolean refreshText = view.refreshText();
+        Runnable analyze = () -> call.run(() -> analyzeDocument(document.storageKey(), ocr, refreshText),
+                result -> apply(document, result));
+        if (ocr) withOcr(document, refreshText, analyze);
         else analyze.run();
+    }
+
+    private Analysis analyzeDocument(String key, boolean ocr, boolean refreshText) {
+        OperationResult refreshed = refreshText && !ocr ? api.extractText(key, false, true) : null;
+        if (refreshed != null && !refreshed.success()) return new Analysis(null, null, null, refreshed.message());
+        OperationResult classification = api.classify(key, ocr);
+        if (!classification.success()) return new Analysis(null, null, null, classification.message());
+        OperationResult fields = api.extractValues(key, ocr);
+        OperationResult text = refreshed == null ? api.extractText(key, ocr) : refreshed;
+        String output = "Классификация\n" + format(classification.data());
+        TableData extracted = fields.success() ? TableParser.parse(fields.data(), "Значение") : null;
+        String failure = !fields.success() ? fields.message() : !text.success() ? text.message() : null;
+        return new Analysis(output, extracted, text.success() ? text.data() : null, failure);
     }
 
     private void apply(DocumentInfo document, Analysis output) {
@@ -196,10 +201,15 @@ public final class DocumentsPresenter {
     }
 
     private void withOcr(DocumentInfo document, Runnable continuation) {
+        withOcr(document, false, continuation);
+    }
+
+    private void withOcr(DocumentInfo document, boolean refreshText, Runnable continuation) {
         call.run(() -> api.status(document.storageKey()), status -> {
             if (!status.success()) {
                 error(status.message());
-            } else if (status.status().hasOcrText()) {
+            } else if (status.status().hasOcrText() && !refreshText) {
+                view.updateDocumentStatus(document.storageKey(), status.status().state());
                 continuation.run();
             } else if (status.status().isProcessing()) {
                 waitForOcr(document, continuation, 150);
@@ -218,6 +228,7 @@ public final class DocumentsPresenter {
                 waitForOcr(document, continuation, attempts - 1);
             } else {
                 finishOcr();
+                if (result.success()) view.updateDocumentStatus(document.storageKey(), result.status().state());
                 if (result.success() && result.status().hasOcrText()) continuation.run();
                 else error(result.success() ? "Распознавание не завершилось успешно." : result.message());
             }
@@ -226,6 +237,7 @@ public final class DocumentsPresenter {
 
     private void finishOcr() {
         waitingForOcr = false;
+        view.clearNotification();
         view.setBusy(false);
     }
 

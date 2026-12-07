@@ -6,7 +6,9 @@ import java.util.List;
 
 import lombok.extern.log4j.Log4j2;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.coursework.exception.document.OcrException;
@@ -19,7 +21,11 @@ import org.opencv.core.Mat;
 
 @Log4j2
 public class PdfOcrExtractor implements TextExtractor {
+	private static final float POINTS_PER_INCH = 72f;
 	private static final float DPI = 250f;
+	private static final int MAX_RENDER_PIXELS = 8_000_000;
+	private static final int MAX_RENDER_SIDE = 4096;
+	private static final int HEAP_BYTES_PER_RENDER_PIXEL = 32;
 
 	private final PaddleOcr paddleOcr;
 
@@ -30,11 +36,10 @@ public class PdfOcrExtractor implements TextExtractor {
 	@Override
 	public String extract(byte[] content) {
 		StringBuilder text = new StringBuilder();
-		try (PDDocument document = Loader.loadPDF(content)) {
-			PDFRenderer renderer = new PDFRenderer(document);
+		try (PDDocument document = Loader.loadPDF(content, "", null, null, IOUtils.createTempFileOnlyStreamCache())) {
 			int pages = document.getNumberOfPages();
 			for (int page = 0; page < pages; page++) {
-				text.append(recognizePage(renderer, page)).append('\n');
+				text.append(recognizePage(document, page)).append('\n');
 				log.info("Страница {}/{} готова", page + 1, pages);
 			}
 		} catch (IOException e) {
@@ -43,14 +48,38 @@ public class PdfOcrExtractor implements TextExtractor {
 		return text.toString();
 	}
 
-	private String recognizePage(PDFRenderer renderer, int page) throws IOException {
-		BufferedImage image = renderer.renderImageWithDPI(page, DPI, ImageType.RGB);
-		Mat mat = ImageConverter.toMat(image);
+	private String recognizePage(PDDocument document, int page) throws IOException {
+		Mat mat = renderPage(document, page);
 		try {
 			List<Line> lines = paddleOcr.recognize(mat);
 			return TextCleaner.cleanLines(LineAssembler.assemble(lines));
 		} finally {
 			mat.release();
 		}
+	}
+
+	private static Mat renderPage(PDDocument document, int page) throws IOException {
+		PDRectangle crop = document.getPage(page).getCropBox();
+		PDFRenderer renderer = new PDFRenderer(document);
+		renderer.setSubsamplingAllowed(true);
+		BufferedImage image = renderer.renderImage(page, renderScale(crop), ImageType.RGB);
+		try {
+			return ImageConverter.toMat(image);
+		} finally {
+			image.flush();
+		}
+	}
+
+	private static float renderScale(PDRectangle crop) {
+		double width = crop.getWidth();
+		double height = crop.getHeight();
+		if (!Double.isFinite(width) || !Double.isFinite(height) || width <= 0 || height <= 0)
+			throw new OcrException("Некорректный размер страницы PDF");
+
+		// PDFBox can use an extra raster for blend modes, and conversion allocates a BGR buffer.
+		long pixelBudget = Math.min(MAX_RENDER_PIXELS, Runtime.getRuntime().maxMemory() / HEAP_BYTES_PER_RENDER_PIXEL);
+		double byArea = Math.sqrt(pixelBudget / (width * height));
+		double bySide = MAX_RENDER_SIDE / Math.max(width, height);
+		return (float) Math.min(DPI / POINTS_PER_INCH, Math.min(byArea, bySide));
 	}
 }

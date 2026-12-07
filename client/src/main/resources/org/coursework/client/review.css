@@ -39,8 +39,8 @@
 .mono, .mono-path, .preview-text, .env-field { -fx-font-family: "JetBrains Mono"; }
 .mono { -fx-font-size: 13px; }
 .mono.meta, .mono-path { -fx-font-size: 12px; }
-.error-text { -fx-text-fill: -review-error; }
-.warning-text { -fx-text-fill: -review-warning; }
+.label.error-text { -fx-text-fill: -review-error; }
+.label.warning-text { -fx-text-fill: -review-warning; }
 .analysis-output { -fx-line-spacing: 3px; }
 
 .top-bar {
@@ -60,30 +60,14 @@
 .status-text.success { -fx-text-fill: -review-success; }
 .status-text.warning { -fx-text-fill: -review-warning; }
 .status-text.error { -fx-text-fill: -review-error; }
-.avatar {
-    -fx-background-color: -review-blue-soft;
-    -fx-background-radius: 3px;
-    -fx-min-width: 24px;
-    -fx-min-height: 24px;
-    -fx-pref-width: 24px;
-    -fx-pref-height: 24px;
-    -fx-alignment: center;
-    -fx-font-size: 12px;
-    -fx-font-weight: 600;
-    -fx-text-fill: #365784;
-}
-.account-avatar {
-    -fx-min-width: 28px;
-    -fx-min-height: 28px;
-    -fx-pref-width: 28px;
-    -fx-pref-height: 28px;
-}
+.username { -fx-font-size: 15px; -fx-font-weight: 600; }
 .status-label {
     -fx-font-size: 12px;
     -fx-font-weight: 600;
     -fx-min-width: -1;
 }
-.status-label.success, .status-label.neutral { -fx-text-fill: -review-muted; }
+.status-label.success { -fx-text-fill: -review-success; }
+.status-label.neutral { -fx-text-fill: -review-muted; }
 .status-label.warning { -fx-text-fill: -review-warning; }
 .status-label.error { -fx-text-fill: -review-error; }
 
@@ -108,6 +92,12 @@
 .button.primary:hover, .button:default:hover { -fx-background-color: -review-blue-pressed; }
 .button.primary:pressed, .button:default:pressed { -fx-background-color: #1E40AF; }
 .button.secondary, .dialog-pane .button { -fx-border-color: -review-border; }
+.button.add-variable {
+    -fx-background-color: -review-blue-soft;
+    -fx-border-color: #BFDBFE;
+    -fx-text-fill: -review-blue-pressed;
+}
+.button.add-variable:hover { -fx-background-color: #DBEAFE; }
 .button.ghost, .button.danger, .button.icon-button { -fx-background-color: transparent; }
 .button.ghost:hover, .button.icon-button:hover { -fx-background-color: -review-hover; }
 .button.danger {
@@ -186,7 +176,8 @@
 .check-box:selected .box { -fx-background-color: -review-blue; }
 .check-box:selected .mark { -fx-background-color: -review-white; }
 
-.page, .review-content { -fx-padding: 20px; }
+.page { -fx-padding: 20px; }
+.review-content { -fx-padding: 0 0 0 20px; }
 .card {
     -fx-background-color: -review-white;
     -fx-border-color: -review-border;
@@ -201,10 +192,42 @@
     -fx-max-width: 260px;
 }
 .document-detail {
-    -fx-min-width: 300px;
-    -fx-pref-width: 360px;
-    -fx-max-width: 360px;
+    -fx-min-width: 320px;
+    -fx-pref-width: 380px;
+    -fx-max-width: 380px;
+    -fx-border-width: 0 0 0 1px;
 }
+.analysis-options {
+    -fx-text-fill: -review-text;
+    -fx-font-size: 13px;
+    -fx-font-weight: 500;
+    -fx-border-color: -review-border transparent transparent transparent;
+}
+.analysis-options > .title {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3px;
+    -fx-border-color: transparent;
+    -fx-border-radius: 3px;
+    -fx-padding: 7px 8px;
+    -fx-cursor: hand;
+}
+.analysis-options > .title:hover { -fx-background-color: -review-hover; }
+.analysis-options:focused > .title { -fx-border-color: -review-blue; }
+.analysis-options > .title > .arrow-button {
+    -fx-padding: 0 8px 0 0;
+}
+.analysis-options > .title > .arrow-button > .arrow {
+    -fx-background-color: -review-muted;
+    -fx-background-insets: 0;
+    -fx-effect: null;
+}
+.analysis-options > .content {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+.analysis-options > .content > VBox { -fx-padding: 4px 8px 2px 24px; }
 .preview-toolbar {
     -fx-min-height: 48px;
     -fx-pref-height: 48px;

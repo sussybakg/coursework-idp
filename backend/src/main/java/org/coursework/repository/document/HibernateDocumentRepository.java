@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Optional;
 import org.coursework.exception.ServerException;
 import org.coursework.exception.document.DocumentAlreadyExistsException;
+import org.coursework.exception.request.BadRequestException;
 import org.coursework.exception.request.NullParametersException;
 import org.coursework.exception.system.RepositoryException;
+import org.coursework.model.dto.document.DocumentStatusDTO;
 import org.coursework.model.dto.analysis.DocumentTextDTO;
 import org.coursework.model.dto.document.NewDocument;
 import org.coursework.model.entity.document.Document;
@@ -24,6 +26,12 @@ import org.hibernate.SessionFactory;
 import org.hibernate.exception.ConstraintViolationException;
 
 public class HibernateDocumentRepository implements DocumentRepository {
+	private static final String STATUS_QUERY = """
+	    select new org.coursework.model.dto.document.DocumentStatusDTO(d.status, t.source)
+	    from Document d left join DocumentText t on t.document = d
+	    where d.storageKey = :storageKey
+	    """;
+
 	private final SessionFactory sessionFactory;
 
 	public HibernateDocumentRepository(SessionFactory sessionFactory) {
@@ -60,7 +68,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	}
 
 	@Override
-	public void updateDocumentText(String storageKey, String documentText, TextSource textSource) {
+	public void updateDocumentText(String storageKey, String documentText, TextSource textSource, boolean refreshText) {
 		try {
 			sessionFactory.inTransaction(session -> {
 				Document document = lockByStorageKey(session, storageKey);
@@ -69,9 +77,14 @@ public class HibernateDocumentRepository implements DocumentRepository {
 				}
 				String content = documentText == null ? "" : documentText;
 				DocumentText stored = findStoredText(session, document);
-				if (textSource == TextSource.LAYER
-				    && (document.getStatus() == DocumentStatus.PROCESSING || stored != null && stored.getSource() == TextSource.OCR)) {
-					return;
+				if (textSource == TextSource.LAYER) {
+					if (document.getStatus() == DocumentStatus.PROCESSING) {
+						if (refreshText)
+							throw new BadRequestException("Идёт распознавание, подождите");
+						return;
+					}
+					if (!refreshText && stored != null && stored.getSource() == TextSource.OCR)
+						return;
 				}
 				if (stored == null) {
 					session.persist(new DocumentText(document, content, textSource));
@@ -83,6 +96,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
 				session.createMutationQuery("update Document d set d.status = :status where d = :document").setParameter("status", DocumentStatus.PROCESSED)
 				    .setParameter("document", document).executeUpdate();
 			});
+		} catch (ServerException e) {
+			throw e;
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка сохранения текста документа", e);
 		}
@@ -281,13 +296,13 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	}
 
 	@Override
-	public Optional<DocumentStatus> getDocumentStatus(String storageKey) {
+	public Optional<DocumentStatusDTO> getDocumentStatus(String storageKey) {
 		if (storageKey == null) {
 			return Optional.empty();
 		}
 		try {
 			return sessionFactory.fromTransaction(
-			    session -> session.createSelectionQuery("select d.status from Document d where d.storageKey = :storageKey", DocumentStatus.class)
+			    session -> session.createSelectionQuery(STATUS_QUERY, DocumentStatusDTO.class)
 			        .setParameter("storageKey", storageKey).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения статуса документа", e);
@@ -295,13 +310,13 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	}
 
 	@Override
-	public Optional<DocumentStatus> getDocumentStatus(String storageKey, long ownerId) {
+	public Optional<DocumentStatusDTO> getDocumentStatus(String storageKey, long ownerId) {
 		if (storageKey == null) {
 			return Optional.empty();
 		}
 		try {
 			return sessionFactory.fromTransaction(session -> session
-			    .createSelectionQuery("select d.status from Document d where d.storageKey = :storageKey and d.owner.id = :ownerId", DocumentStatus.class)
+			    .createSelectionQuery(STATUS_QUERY + " and d.owner.id = :ownerId", DocumentStatusDTO.class)
 			    .setParameter("storageKey", storageKey).setParameter("ownerId", ownerId).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения статуса документа", e);

@@ -3,7 +3,7 @@ package org.coursework.network.action.document;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
 import org.coursework.mapper.document.DocumentMapper;
-import org.coursework.model.enums.document.DocumentStatus;
+import org.coursework.model.dto.document.DocumentStatusDTO;
 import org.coursework.network.action.Action;
 import org.coursework.network.dispatch.DispatchResult;
 import org.coursework.network.dispatch.RequestContext;
@@ -24,7 +24,7 @@ public class GetDocumentStatusAction implements Action {
 	@Override
 	public DispatchResult execute(Request request, RequestContext context) {
 		String storageKey = mapper.readStorageKey(request);
-		DocumentStatus status = service.getDocumentStatus(storageKey, context.principal());
+		DocumentStatusDTO status = service.getDocumentStatus(storageKey, context.principal());
 		log.debug("Статус документа storageKey = {}: {}", storageKey, status);
 		return DispatchResult.success(request, "Успешное получение статуса документа", mapper.statusToJson(status));
 	}

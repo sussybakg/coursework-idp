@@ -2,6 +2,7 @@ package org.coursework.repository.document;
 
 import java.util.List;
 import java.util.Optional;
+import org.coursework.model.dto.document.DocumentStatusDTO;
 import org.coursework.model.dto.analysis.DocumentTextDTO;
 import org.coursework.model.dto.document.NewDocument;
 import org.coursework.model.entity.document.Document;
@@ -13,7 +14,11 @@ import org.coursework.processing.analysis.fields.ExtractedField;
 public interface DocumentRepository {
 	Document upload(NewDocument document);
 
-	void updateDocumentText(String storageKey, String documentText, TextSource source);
+	default void updateDocumentText(String storageKey, String documentText, TextSource source) {
+		updateDocumentText(storageKey, documentText, source, false);
+	}
+
+	void updateDocumentText(String storageKey, String documentText, TextSource source, boolean refreshText);
 
 	Optional<DocumentTextDTO> findText(String storageKey);
 
@@ -41,9 +46,9 @@ public interface DocumentRepository {
 
 	List<Document> findDuplicates(long ownerId);
 
-	Optional<DocumentStatus> getDocumentStatus(String storageKey);
+	Optional<DocumentStatusDTO> getDocumentStatus(String storageKey);
 
-	Optional<DocumentStatus> getDocumentStatus(String storageKey, long ownerId);
+	Optional<DocumentStatusDTO> getDocumentStatus(String storageKey, long ownerId);
 
 	void resetInterruptedProcessing();
 }

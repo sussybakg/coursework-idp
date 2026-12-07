@@ -11,16 +11,19 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
+import org.coursework.client.audit.RemoteAuditApi;
 import org.coursework.client.config.ClientConfig;
 import org.coursework.client.document.DocumentApi;
 import org.coursework.client.ui.async.BackgroundExecutor;
 import org.coursework.client.ui.async.FxScheduler;
+import org.coursework.client.ui.audit.AuditLogView;
 import org.coursework.client.ui.documents.DocumentsPresenter;
 import org.coursework.client.ui.documents.DocumentsView;
 import org.coursework.client.ui.login.LoginPresenter;
 import org.coursework.client.ui.login.LoginView;
 import org.coursework.client.ui.main.MainPresenter;
 import org.coursework.client.ui.main.MainView;
+import org.coursework.client.ui.reports.ReportsPresenter;
 import org.coursework.client.ui.reports.ReportsView;
 import org.coursework.client.ui.settings.SettingsView;
 import org.coursework.client.ui.users.UserManagementPresenter;
@@ -31,12 +34,15 @@ public class StageNavigator implements Navigator {
     private static final String RESOURCES = "/org/coursework/client/";
     private final UserApi userApi;
     private final DocumentApi documentApi;
+    private final RemoteAuditApi auditApi;
     private final BackgroundExecutor executor;
     private final Scene scene;
 
-    public StageNavigator(Stage stage, UserApi userApi, DocumentApi documentApi, BackgroundExecutor executor) {
+    public StageNavigator(Stage stage, UserApi userApi, DocumentApi documentApi, RemoteAuditApi auditApi,
+                          BackgroundExecutor executor) {
         this.userApi = userApi;
         this.documentApi = documentApi;
+        this.auditApi = auditApi;
         this.executor = executor;
         installFonts();
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
@@ -62,15 +68,20 @@ public class StageNavigator implements Navigator {
         DocumentsView documents = canRead ? new DocumentsView(permissions) : null;
         if (documents != null) pages.put("Документы", new MainView.Page(documents.root(), documents.state()));
         ReportsView reports = permissions.contains("CREATE_REPORT")
-                ? new ReportsView(documentApi, executor, this,
-                        documents == null ? FXCollections.emptyObservableList() : documents.documents())
+                ? new ReportsView(documents == null ? FXCollections.emptyObservableList() : documents.documents())
                 : null;
+        ReportsPresenter reportsPresenter = reports == null ? null : new ReportsPresenter(reports, documentApi, executor, this);
         if (reports != null) pages.put("Отчёты", new MainView.Page(reports.root(), reports.state()));
 
         if (permissions.contains("USER_MANAGE")) {
             UserManagementView users = new UserManagementView();
             new UserManagementPresenter(users, userApi, executor, this);
             pages.put("Пользователи", new MainView.Page(users.root(), users.state()));
+        }
+
+        if (permissions.contains("AUDIT_READ")) {
+            AuditLogView audit = new AuditLogView(auditApi, executor, this);
+            pages.put("Журнал", new MainView.Page(audit.root(), audit.state()));
         }
 
         SettingsView settings = null;
@@ -83,9 +94,9 @@ public class StageNavigator implements Navigator {
         if (documents != null) {
             new DocumentsPresenter(documents, documentApi, executor, new FxScheduler(), this, permissions,
                     (document, ocr) -> {
-                        if (reports == null) return;
+                        if (reportsPresenter == null) return;
                         main.show("Отчёты");
-                        reports.createFor(document, ocr);
+                        reportsPresenter.createFor(document, ocr);
                     });
         }
         scene.setRoot(main.root());

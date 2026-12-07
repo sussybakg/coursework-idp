@@ -76,11 +76,6 @@ public final class ReviewUi {
         return result;
     }
 
-    public static Label avatar(String name) {
-        String initial = name == null || name.isBlank() ? "?" : name.substring(0, name.offsetByCodePoints(0, 1));
-        return label(initial.toUpperCase(Locale.ROOT), "avatar");
-    }
-
     public static Label statusLabel(String text, String tone) {
         return label(text, "status-label", tone);
     }

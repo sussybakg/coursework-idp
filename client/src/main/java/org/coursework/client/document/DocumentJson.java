@@ -33,6 +33,20 @@ final class DocumentJson {
         return result;
     }
 
+    static List<ReportInfo> parseReports(String json) {
+        JsonNode tree = MAPPER.readTree(json);
+        if (!tree.isArray()) throw new IllegalArgumentException("Список отчётов имеет неверный формат.");
+
+        List<ReportInfo> reports = new ArrayList<>();
+        for (JsonNode node : tree) {
+            String extension = node.path("extension").asString("").equals("txt") ? "txt" : "pdf";
+            reports.add(new ReportInfo(node.path("id").asLong(), node.path("title").asString("Отчёт"),
+                    node.path("sourceStorageKey").asString(""), node.path("createdAt").asString(""),
+                    node.path("status").asString("READY"), extension));
+        }
+        return reports;
+    }
+
     static String sha256(String metadataJson) {
         if (metadataJson == null || metadataJson.isBlank()) return "";
         try {

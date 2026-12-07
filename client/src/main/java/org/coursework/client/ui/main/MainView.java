@@ -12,7 +12,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import org.coursework.client.ui.common.PageState;
-import org.coursework.client.ui.common.ReviewUi;
 import org.coursework.client.ui.settings.SettingsView;
 
 import static org.coursework.client.ui.common.ReviewUi.*;
@@ -44,9 +43,9 @@ public class MainView {
         header.getStyleClass().add("top-bar");
         header.setLeft(label("Обработка документов", "app-title"));
         BorderPane.setAlignment(header.getLeft(), Pos.CENTER_LEFT);
-        Label avatar = ReviewUi.avatar(username);
-        avatar.getStyleClass().add("account-avatar");
-        header.setRight(row(avatar, new Label(username), logout));
+        HBox account = row(label(username, "username"), logout);
+        account.setSpacing(16);
+        header.setRight(account);
         root.setTop(header);
 
         error.setVisible(false);

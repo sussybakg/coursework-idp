@@ -2,6 +2,7 @@ package org.coursework.client;
 
 import javafx.application.Application;
 import javafx.stage.Stage;
+import org.coursework.client.audit.RemoteAuditApi;
 import org.coursework.client.config.ClientConfig;
 import org.coursework.client.document.DocumentApi;
 import org.coursework.client.document.RemoteDocumentApi;
@@ -26,7 +27,7 @@ public class Main extends Application {
         userApi = new RemoteUserApi(connection);
         DocumentApi documents = new RemoteDocumentApi(connection, config.maxFileBytes());
         executor = new BackgroundExecutor();
-        StageNavigator navigator = new StageNavigator(stage, userApi, documents, executor);
+        StageNavigator navigator = new StageNavigator(stage, userApi, documents, new RemoteAuditApi(connection), executor);
         stage.setTitle("Обработка документов");
         navigator.showLogin(null);
         stage.show();

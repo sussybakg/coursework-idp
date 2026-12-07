@@ -18,7 +18,11 @@ public interface DocumentApi {
 
     OperationResult extractValues(String storageKey, boolean ocr);
 
-    OperationResult extractText(String storageKey, boolean ocr);
+    default OperationResult extractText(String storageKey, boolean ocr) {
+        return extractText(storageKey, ocr, false);
+    }
+
+    OperationResult extractText(String storageKey, boolean ocr, boolean refreshText);
 
     OperationResult summarize(String storageKey, boolean ocr, int maxSentences);
 
@@ -30,7 +34,7 @@ public interface DocumentApi {
 
     OperationResult createReport(String storageKey, boolean ocr);
 
-    OperationResult listReports();
+    List<ReportInfo> listReports();
     OperationResult deleteReport(long reportId);
 
     DownloadResult exportReport(long reportId);

@@ -132,4 +132,16 @@ class DocumentTextServiceTest {
 		assertEquals(TextSource.LAYER, result.source());
 		verify(repository).updateDocumentText("key-1", "hello", TextSource.LAYER);
 	}
+	@Test
+	void refreshLayerReplacesPreviouslyRecognizedText() {
+		when(documents.findByStorageKey("key-1", BOB)).thenReturn(document(DocumentStatus.PROCESSED, DocumentFormat.PDF));
+		when(extractors.forFormat(DocumentFormat.PDF)).thenReturn(extractor);
+		when(storage.read("key-1")).thenReturn(new byte[]{1});
+		when(extractor.extract(any())).thenReturn("fresh");
+
+		assertEquals(new DocumentTextDTO("fresh", TextSource.LAYER), service.extractText("key-1", BOB, false, true));
+		verify(repository, never()).findText("key-1");
+		verify(repository).updateDocumentText("key-1", "fresh", TextSource.LAYER, true);
+	}
+
 }

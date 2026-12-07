@@ -100,6 +100,16 @@ class OcrJobServiceTest {
 	}
 
 	@Test
+	void outOfMemoryMarksDocumentFailed() {
+		when(storage.read("key-1")).thenReturn(new byte[]{1});
+		when(extractor.extract(any())).thenThrow(new OutOfMemoryError("Java heap space"));
+
+		service.start(document());
+
+		verify(repository, timeout(2000)).updateStatus("key-1", DocumentStatus.FAILED);
+	}
+
+	@Test
 	@DisplayName("ошибка обновления статуса PROCESSING — откат и проброс")
 	void statusUpdateFails() {
 		doThrow(new RuntimeException("db")).when(repository).updateStatus("key-1", DocumentStatus.PROCESSING);

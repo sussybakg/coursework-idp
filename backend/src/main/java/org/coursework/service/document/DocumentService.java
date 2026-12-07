@@ -9,6 +9,7 @@ import org.coursework.exception.document.DocumentNotFoundException;
 import org.coursework.exception.document.StorageException;
 import org.coursework.exception.request.BadRequestException;
 import org.coursework.mapper.document.DocumentMapper;
+import org.coursework.model.dto.document.DocumentStatusDTO;
 import org.coursework.model.dto.document.DocumentContent;
 import org.coursework.model.dto.document.DocumentDTO;
 import org.coursework.model.dto.document.NewDocument;
@@ -85,7 +86,7 @@ public class DocumentService {
 		return new DocumentContent(document, storage.read(document.getStorageKey()));
 	}
 
-	public DocumentStatus getDocumentStatus(String storageKey, Principal principal) {
+	public DocumentStatusDTO getDocumentStatus(String storageKey, Principal principal) {
 		return (isAdmin(principal) ? repository.getDocumentStatus(storageKey) : repository.getDocumentStatus(storageKey, principal.id()))
 		    .orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
 	}

@@ -13,7 +13,6 @@ import org.coursework.model.dto.document.DocumentStatusDTO;
 import org.coursework.model.dto.request.StorageKeyDTO;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentFormat;
-import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.network.protocol.Request;
 import org.coursework.processing.analysis.classification.Classification;
 import org.coursework.processing.analysis.fields.ExtractedField;
@@ -44,6 +43,11 @@ public class DocumentMapper {
 
 	public boolean readOcrRequired(Request request) {
 		return json.requireBoolean(json.readObject(request), "ocrRequired");
+	}
+
+	public boolean readRefreshText(Request request) {
+		JsonNode body = json.readObject(request);
+		return body.has("refreshText") && json.requireBoolean(body, "refreshText");
 	}
 
 	public int readMaxSentences(Request request) {
@@ -88,7 +92,7 @@ public class DocumentMapper {
 		return json.write(summary);
 	}
 
-	public String statusToJson(DocumentStatus status) {
-		return json.write(new DocumentStatusDTO(status));
+	public String statusToJson(DocumentStatusDTO status) {
+		return json.write(status);
 	}
 }

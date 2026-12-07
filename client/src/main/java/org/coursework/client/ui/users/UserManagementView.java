@@ -51,7 +51,7 @@ public class UserManagementView {
         root.getStyleClass().add("page");
         table(table, "Пользователей пока нет.");
         table.getColumns().setAll(List.of(
-                column("Пользователь", 280, user -> row(avatar(user.username()), new Label(user.username()))),
+                column("Пользователь", 280, user -> label(user.username(), "username")),
                 column("Роль", 290, user -> new Label(user.roleLabel())),
                 column("Статус", 150, UserManagementView::status),
                 column("Последний вход", 220, user -> label(lastLogin(user.lastLogin()), "mono"))));

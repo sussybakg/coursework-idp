@@ -77,8 +77,9 @@ public class RemoteDocumentApi implements DocumentApi {
     }
 
     @Override
-    public OperationResult extractText(String storageKey, boolean ocr) {
-        return OperationResult.from(connection.send(Operation.EXTRACT_TEXT, analysis(storageKey, ocr))).unwrap("text");
+    public OperationResult extractText(String storageKey, boolean ocr, boolean refreshText) {
+        String body = JsonObject.of(Map.of("storageKey", storageKey, "ocrRequired", ocr, "refreshText", refreshText));
+        return OperationResult.from(connection.send(Operation.EXTRACT_TEXT, body)).unwrap("text");
     }
 
     @Override
@@ -113,8 +114,10 @@ public class RemoteDocumentApi implements DocumentApi {
     }
 
     @Override
-    public OperationResult listReports() {
-        return OperationResult.from(connection.send(Operation.GET_REPORT_LIST, ""));
+    public List<ReportInfo> listReports() {
+        Response response = connection.send(Operation.GET_REPORT_LIST, "");
+        if (!response.success()) throw new IllegalStateException(response.message());
+        return DocumentJson.parseReports(response.data());
     }
 
     @Override

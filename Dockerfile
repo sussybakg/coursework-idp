@@ -10,7 +10,8 @@ COPY client/pom.xml           client/pom.xml
 COPY protocol/src             protocol/src
 COPY backend/src              backend/src
 
-RUN mvn -B -q -pl backend -am package dependency:copy-dependencies \
+RUN --mount=type=cache,id=idp-maven-repository,target=/root/.m2/repository,sharing=locked \
+    mvn -B -pl backend -am package dependency:copy-dependencies \
         -DoutputDirectory=target/lib -DincludeScope=runtime \
         -DskipTests -Dcheckstyle.skip -Dpmd.skip \
         -Dspotless.check.skip=true -Djacoco.skip=true
