@@ -18,17 +18,12 @@ import org.coursework.network.protocol.OcrSettings;
 import org.coursework.processing.ocr.Line;
 import org.coursework.processing.ocr.PaddleOcr;
 import org.coursework.processing.ocr.util.ImageConverter;
-import org.coursework.processing.ocr.text.LineAssembler;
-import org.coursework.processing.ocr.text.TextCleaner;
 import org.opencv.core.Mat;
 
 @Log4j2
 public class PdfOcrExtractor implements TextExtractor {
 	private static final float POINTS_PER_INCH = 72f;
 	private static final float DPI = 250f;
-	private static final int MAX_RENDER_PIXELS = 8_000_000;
-	private static final int MAX_RENDER_SIDE = 4096;
-	private static final int HEAP_BYTES_PER_RENDER_PIXEL = 32;
 
 	private final Supplier<Function<Mat, List<Line>>> recognizer;
 
@@ -63,8 +58,7 @@ public class PdfOcrExtractor implements TextExtractor {
 	private static String recognizePage(PDDocument document, int page, Function<Mat, List<Line>> recognize) throws IOException {
 		Mat mat = renderPage(document, page);
 		try {
-			List<Line> lines = recognize.apply(mat);
-			return TextCleaner.cleanLines(LineAssembler.assemble(lines));
+			return OcrPage.text(recognize.apply(mat));
 		} finally {
 			mat.release();
 		}
@@ -88,10 +82,6 @@ public class PdfOcrExtractor implements TextExtractor {
 		if (!Double.isFinite(width) || !Double.isFinite(height) || width <= 0 || height <= 0)
 			throw new OcrException("Некорректный размер страницы PDF");
 
-		// PDFBox can use an extra raster for blend modes, and conversion allocates a BGR buffer.
-		long pixelBudget = Math.min(MAX_RENDER_PIXELS, Runtime.getRuntime().maxMemory() / HEAP_BYTES_PER_RENDER_PIXEL);
-		double byArea = Math.sqrt(pixelBudget / (width * height));
-		double bySide = MAX_RENDER_SIDE / Math.max(width, height);
-		return (float) Math.min(DPI / POINTS_PER_INCH, Math.min(byArea, bySide));
+		return (float) Math.min(DPI / POINTS_PER_INCH, OcrPage.scaleToFit(width, height));
 	}
 }

@@ -34,6 +34,8 @@ import org.coursework.storage.DocumentStorage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -186,8 +188,8 @@ class DocumentServiceTest {
 	}
 
 	@Test
-	@DisplayName("startOcr: только PDF")
-	void startOcrOnlyPdf() {
+	@DisplayName("startOcr: DOCX не поддерживает OCR")
+	void startOcrRejectsDocx() {
 		Document doc = document(2, DocumentFormat.DOCX);
 		when(repository.findByStorageKey("key-1")).thenReturn(Optional.of(doc));
 
@@ -195,10 +197,11 @@ class DocumentServiceTest {
 		verify(ocrJobService, never()).start(any());
 	}
 
-	@Test
-	@DisplayName("startOcr: успешный запуск для PDF")
-	void startOcrOk() {
-		Document doc = document(2, DocumentFormat.PDF);
+	@ParameterizedTest
+	@EnumSource(value = DocumentFormat.class, names = {"PDF", "JPG", "PNG"})
+	@DisplayName("startOcr: PDF, JPG и PNG передаются в очередь OCR")
+	void startOcrOk(DocumentFormat format) {
+		Document doc = document(2, format);
 		when(repository.findByStorageKey("key-1")).thenReturn(Optional.of(doc));
 
 		service.startOcr("key-1", BOB);

@@ -3,12 +3,16 @@ package org.coursework.model.enums.document;
 import java.util.Optional;
 
 public enum DocumentFormat {
-	PDF("pdf"), DOCX("docx"), TXT("txt");
+	PDF("pdf"), DOCX("docx"), TXT("txt"), JPG("jpg", "jpeg"), PNG("png");
 
 	private final String[] extensions;
 
 	DocumentFormat(String... filenames) {
 		this.extensions = filenames;
+	}
+
+	public boolean isImage() {
+		return this == JPG || this == PNG;
 	}
 
 	public static Optional<DocumentFormat> fromFilename(String filename) {

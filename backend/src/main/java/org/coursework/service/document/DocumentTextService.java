@@ -32,8 +32,9 @@ public class DocumentTextService {
 
 	public DocumentTextDTO extractText(String storageKey, Principal principal, boolean ocrRequired, boolean refreshText) {
 		Document document = documents.findByStorageKey(storageKey, principal);
+		boolean requiresOcr = ocrRequired || document.getFormat().isImage();
 		if (refreshText) {
-			if (ocrRequired)
+			if (requiresOcr)
 				throw new BadRequestException("Для повторного OCR сначала запустите распознавание");
 			if (document.getStatus() == DocumentStatus.PROCESSING)
 				throw new BadRequestException("Идёт распознавание, подождите");
@@ -45,7 +46,7 @@ public class DocumentTextService {
 
 		Optional<DocumentTextDTO> stored = repository.findText(storageKey);
 
-		if (ocrRequired) {
+		if (requiresOcr) {
 			if (document.getStatus() == DocumentStatus.PROCESSING)
 				throw new BadRequestException("Идёт распознавание, подождите");
 			if (stored.isEmpty() || stored.get().source() != TextSource.OCR || stored.get().text().isBlank())

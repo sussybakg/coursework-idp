@@ -102,12 +102,23 @@ public class StageNavigator implements Navigator {
         MainView main = new MainView(username, pages, settings);
         new MainPresenter(main, userApi, executor, this);
         if (documents != null) {
-            new DocumentsPresenter(documents, documentApi, executor, new FxScheduler(), this, permissions,
+            DocumentsPresenter documentsPresenter = new DocumentsPresenter(
+                    documents, documentApi, executor, new FxScheduler(), this, permissions,
                     (document, ocr) -> {
                         if (reportsPresenter == null) return;
                         main.show("Отчёты");
                         reportsPresenter.createFor(document, ocr);
                     });
+            if (reportsPresenter != null && permissions.contains("BASIC_ANALYSIS")) {
+                reports.onCreate(document -> {
+                    if (document.isImage()) {
+                        main.show("Документы");
+                        documentsPresenter.createImageReport(document);
+                    } else {
+                        reportsPresenter.createFor(document, false);
+                    }
+                });
+            }
         }
         scene.setRoot(main.root());
     }

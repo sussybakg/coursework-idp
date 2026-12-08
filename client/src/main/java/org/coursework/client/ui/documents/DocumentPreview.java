@@ -24,6 +24,7 @@ record DocumentPreview(Mode mode, String text, Image image, boolean limited, Str
             "mjs", "ts", "tsx", "jsx", "java", "kt", "kts", "py", "rb", "php", "c", "cpp", "h",
             "hpp", "cs", "go", "rs", "sql", "yaml", "yml", "ini", "toml", "sh", "ps1", "bat",
             "properties", "conf", "cfg", "tex", "swift", "r", "dart", "vue", "svelte", "gradle");
+    private static final int MAX_IMAGE_SIDE = 2048;
     private static final Set<String> IMAGES = Set.of("png", "jpg", "jpeg", "gif");
 
     static DocumentPreview load(DocumentInfo document, DocumentApi api) {
@@ -36,7 +37,7 @@ record DocumentPreview(Mode mode, String text, Image image, boolean limited, Str
             }
             try (InputStream input = open(document, api, local)) {
                 if (IMAGES.contains(extension)) {
-                    Image image = new Image(input);
+                    Image image = new Image(input, MAX_IMAGE_SIDE, MAX_IMAGE_SIDE, true, true);
                     if (image.isError()) throw new IOException("Изображение повреждено или имеет неверный формат.");
                     return new DocumentPreview(Mode.IMAGE, null, image, false, null);
                 }

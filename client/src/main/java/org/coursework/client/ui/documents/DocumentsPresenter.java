@@ -31,6 +31,7 @@ public final class DocumentsPresenter {
     private final DocumentApi api;
     private final NetworkCall call;
     private final Scheduler scheduler;
+    private final BiConsumer<DocumentInfo, Boolean> report;
     private final Map<String, Analysis> analyses = new HashMap<>();
     private int previewGeneration;
     private boolean waitingForOcr;
@@ -41,19 +42,14 @@ public final class DocumentsPresenter {
         this.view = view;
         this.api = api;
         this.scheduler = scheduler;
+        this.report = report;
         call = new NetworkCall(executor, navigator, busy -> view.setBusy(busy || waitingForOcr), this::error);
         view.onSelection(this::selected);
         view.onRetry(() -> loadPreview(view.selected()));
         view.upload.setOnAction(event -> upload());
         view.open.setOnAction(event -> deliver(null));
         view.analyzeRight.setOnAction(event -> analyze());
-        view.report.setOnAction(event -> {
-            DocumentInfo document = view.selected();
-            if (document == null) return;
-            boolean ocr = view.useOcr();
-            if (ocr) withOcr(document, () -> report.accept(document, true));
-            else report.accept(document, false);
-        });
+        view.report.setOnAction(event -> createReport(view.selected(), view.useOcr()));
         List<MenuItem> actions = new ArrayList<>();
         actions.add(action("Обновить список", () -> refresh(null)));
         actions.add(action("Скачать документ", () -> {
@@ -70,6 +66,17 @@ public final class DocumentsPresenter {
         if (permissions.contains("DOCUMENT_DELETE")) actions.add(action("Удалить документ", this::delete));
         view.installActions(actions);
         refresh(null);
+    }
+
+    public void createImageReport(DocumentInfo document) {
+        view.selectDocument(document);
+        createReport(document, true);
+    }
+
+    private void createReport(DocumentInfo document, boolean ocr) {
+        if (document == null || waitingForOcr) return;
+        if (ocr) withOcr(document, () -> report.accept(document, true));
+        else report.accept(document, false);
     }
 
     private void refresh(String key) {

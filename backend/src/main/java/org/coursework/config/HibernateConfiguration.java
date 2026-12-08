@@ -32,5 +32,5 @@ public final class HibernateConfiguration {
 		        Report.class, AuditLog.class, SystemLock.class, OcrSettingsEntity.class)
 		    .jdbcUrl(serverConfig.dbUrl()).jdbcCredentials(serverConfig.dbUsername(), serverConfig.dbPassword()).showSql(serverConfig.showSql(), true, false)
 		    .schemaToolingAction(Action.UPDATE).createEntityManagerFactory();
-	}
+    }
 }

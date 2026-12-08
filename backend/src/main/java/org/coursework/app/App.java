@@ -16,6 +16,7 @@ import org.coursework.mapper.JsonSupport;
 import org.coursework.mapper.document.DocumentMapper;
 import org.coursework.mapper.report.ReportMapper;
 import org.coursework.mapper.user.UserMapper;
+import org.coursework.model.enums.document.DocumentFormat;
 import org.coursework.network.action.Action;
 import org.coursework.network.action.analysis.ClassifyDocumentAction;
 import org.coursework.network.action.analysis.ExtractFieldsAction;
@@ -51,6 +52,7 @@ import org.coursework.processing.analysis.fields.FieldExtractor;
 import org.coursework.processing.analysis.fields.RegexFieldExtractor;
 import org.coursework.processing.analysis.summary.TextRankSummarizer;
 import org.coursework.processing.analysis.summary.Summarizer;
+import org.coursework.processing.extractors.ImageOcrExtractor;
 import org.coursework.processing.extractors.PdfOcrExtractor;
 import org.coursework.processing.extractors.TextExtractorRegistry;
 import org.coursework.processing.ocr.PaddleOcr;
@@ -123,7 +125,9 @@ public class App {
 
 		PaddleOcr paddleOcr = createOcr(ocrConfig);
 		OcrSettingsService ocrSettings = new OcrSettingsService(new HibernateOcrSettingsRepository(sessionFactory, json), ocrConfig.settings());
-		OcrJobService ocrJobService = new OcrJobService(documentRepository, documentStorage, new PdfOcrExtractor(paddleOcr, ocrSettings::current));
+		ImageOcrExtractor imageOcr = new ImageOcrExtractor(paddleOcr, ocrSettings::current);
+		OcrJobService ocrJobService = new OcrJobService(documentRepository, documentStorage,
+		    Map.of(DocumentFormat.PDF, new PdfOcrExtractor(paddleOcr, ocrSettings::current), DocumentFormat.JPG, imageOcr, DocumentFormat.PNG, imageOcr));
 		DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper, ocrJobService);
 		DocumentTextService textService = new DocumentTextService(documentService, documentRepository, documentStorage, new TextExtractorRegistry(serverConfig
 		    .documentCharset()));

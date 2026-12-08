@@ -4,12 +4,15 @@ import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
 public final class StandardRules {
 	private static final int IGNORE_CASE = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
 	private static final String DASH = "[-–—]";
+	private static final String FIELD_SEPARATOR = "[\\h\\p{Punct}–—]{0,12}";
+	private static final Pattern INN = Pattern.compile("(?<!\\p{L})ИНН" + FIELD_SEPARATOR + "(\\d{12}|\\d{10})(?!\\d)", IGNORE_CASE);
 	private static final String MONTH_NAMES = "января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря";
 	private static final Map<String, Integer> MONTHS = Map.ofEntries(Map.entry("января", 1), Map.entry("февраля", 2), Map.entry("марта", 3),
 	    Map.entry("апреля", 4), Map.entry("мая", 5), Map.entry("июня", 6), Map.entry("июля", 7), Map.entry("августа", 8), Map.entry("сентября", 9),
@@ -19,7 +22,8 @@ public final class StandardRules {
 	}
 
 	public static List<FieldRule> all() {
-		return List.of(date(), rangeStartDate(), verbalDate(), amount(), inn(), documentNumber());
+		return List.of(date(), rangeStartDate(), verbalDate(), amount(), inn(FieldType.INN, true), documentNumber(), kpp(),
+		    inn(FieldType.INN_UNVERIFIED, false));
 	}
 
 	private static FieldRule date() {
@@ -58,9 +62,13 @@ public final class StandardRules {
 		});
 	}
 
-	private static FieldRule inn() {
-		Pattern pattern = Pattern.compile("ИНН[^\\d\\n]{0,12}(\\d{12}|\\d{10})(?!\\d)", IGNORE_CASE);
-		return new FieldRule(FieldType.INN, pattern, m -> InnChecker.isValid(m.group(1)) ? m.group(1) : null);
+	private static FieldRule inn(FieldType type, boolean verified) {
+		return new FieldRule(type, INN, m -> InnChecker.isValid(m.group(1)) == verified ? m.group(1) : null);
+	}
+
+	private static FieldRule kpp() {
+		Pattern pattern = Pattern.compile("(?<!\\p{L})КПП" + FIELD_SEPARATOR + "(\\d{4}(?-u:[0-9A-Z]{2})\\d{3})(?![\\p{L}\\d])", IGNORE_CASE);
+		return new FieldRule(FieldType.KPP, pattern, m -> m.group(1).toUpperCase(Locale.ROOT));
 	}
 
 	private static FieldRule documentNumber() {

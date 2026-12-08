@@ -213,8 +213,14 @@ public class TextRankSummarizer implements Summarizer {
 		List<String> facts = new ArrayList<>();
 		for (FieldType type : FieldType.values()) {
 			List<String> values = fields.stream().filter(f -> f.type() == type).map(ExtractedField::value).distinct().limit(3).toList();
-			if (!values.isEmpty())
-				facts.add(type.name() + ": " + String.join(", ", values));
+			if (!values.isEmpty()) {
+				String label = switch (type) {
+					case INN_UNVERIFIED -> "ИНН (контрольная цифра не совпадает)";
+					case KPP -> "КПП";
+					default -> type.name();
+				};
+				facts.add(label + ": " + String.join(", ", values));
+			}
 		}
 		if (!facts.isEmpty()) {
 			if (result.length() > 0)

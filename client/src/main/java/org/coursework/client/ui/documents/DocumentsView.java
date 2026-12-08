@@ -8,6 +8,7 @@ import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
+import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -46,6 +47,8 @@ import org.coursework.client.ui.common.PageState;
 import static org.coursework.client.ui.common.ReviewUi.*;
 
 public final class DocumentsView {
+    private static final PseudoClass ANALYSIS_EXPANDED = PseudoClass.getPseudoClass("analysis-expanded");
+
     private final BorderPane root = new BorderPane();
     private final PageState state = new PageState();
     private final ObservableList<DocumentInfo> all = FXCollections.observableArrayList();
@@ -72,6 +75,7 @@ public final class DocumentsView {
     private final TextArea extractedText = new TextArea();
     private final ToggleButton resultTab = new ToggleButton("Результат");
     private final ToggleButton textTab = new ToggleButton("Текст");
+    private final ToggleButton expandResults = new ToggleButton();
     final Button report = button("Отчёт", "secondary");
     final Button open = button("Открыть", "ghost");
     final Button upload = button("Загрузить", "primary");
@@ -86,10 +90,16 @@ public final class DocumentsView {
         this.permissions = permissions;
         allowAnalysis = permissions.contains("BASIC_ANALYSIS");
         VBox center = createPreview();
-        HBox content = new HBox(20, center, createDetail());
+        VBox right = createDetail();
+        HBox content = new HBox(20, center, right);
         content.getStyleClass().add("review-content");
         HBox.setHgrow(center, Priority.ALWAYS);
+        HBox.setHgrow(right, Priority.ALWAYS);
         HBox.setMargin(center, new Insets(20, 0, 20, 0));
+        center.visibleProperty().bind(expandResults.selectedProperty().not());
+        center.managedProperty().bind(center.visibleProperty());
+        expandResults.selectedProperty().addListener((obs, previous, expanded) ->
+                content.pseudoClassStateChanged(ANALYSIS_EXPANDED, expanded));
         root.setLeft(createSidebar());
         root.setCenter(content);
         list.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> updateSelection());
@@ -166,6 +176,9 @@ public final class DocumentsView {
         ToggleGroup details = new ToggleGroup();
         resultTab.getStyleClass().add("section-tab");
         textTab.getStyleClass().add("section-tab");
+        expandResults.getStyleClass().add("expand-results");
+        expandResults.textProperty().bind(Bindings.when(expandResults.selectedProperty())
+                .then("Свернуть").otherwise("Развернуть"));
         resultTab.setToggleGroup(details);
         textTab.setToggleGroup(details);
         resultTab.setSelected(true);
@@ -196,7 +209,7 @@ public final class DocumentsView {
         resultScroll.getStyleClass().add("detail-scroll");
         detail.getChildren().setAll(resultScroll, extractedText);
         VBox.setVgrow(detail, Priority.ALWAYS);
-        VBox right = new VBox(14, row(resultTab, textTab), detail, analysisOptions, analyzeRight);
+        VBox right = new VBox(14, row(resultTab, textTab, spacer(), expandResults), detail, analysisOptions, analyzeRight);
         right.setMaxHeight(Double.MAX_VALUE);
         right.getStyleClass().addAll("card", "padded-card", "document-detail");
         refreshText.setTooltip(new Tooltip("Если флажок снят, анализ использует текст из базы данных при его наличии."));
@@ -223,12 +236,20 @@ public final class DocumentsView {
     public PageState state() { return state; }
     public ObservableList<DocumentInfo> documents() { return documents; }
     public DocumentInfo selected() { return list.getSelectionModel().getSelectedItem(); }
-    boolean useOcr() { return ocr.isVisible() && ocr.isSelected(); }
+    boolean useOcr() {
+        DocumentInfo doc = selected();
+        return doc != null && allowAnalysis && (doc.isImage() || doc.isPdf() && ocr.isSelected());
+    }
     boolean refreshText() { return refreshText.isSelected(); }
     void showTextTab() { textTab.setSelected(true); }
 
     void onSelection(java.util.function.Consumer<DocumentInfo> action) {
         list.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> action.accept(selected));
+    }
+
+    void selectDocument(DocumentInfo document) {
+        if (!filtered.contains(document)) search.clear();
+        list.getSelectionModel().select(document);
     }
 
     void setDocuments(List<DocumentInfo> items, String selectKey, boolean clearFilter) {

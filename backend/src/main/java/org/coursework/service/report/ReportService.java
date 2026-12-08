@@ -119,6 +119,8 @@ public class ReportService {
 		return switch (type) {
 			case DATE -> "Дата";
 			case INN -> "ИНН";
+			case INN_UNVERIFIED -> "ИНН (контрольная цифра не совпадает)";
+			case KPP -> "КПП";
 			case AMOUNT -> "Сумма";
 			case DOC_NUMBER -> "Номер документа";
 		};

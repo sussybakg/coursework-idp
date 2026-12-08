@@ -76,7 +76,7 @@ public final class ReportsView {
                 || sourceName(report).toLowerCase(Locale.ROOT).contains(query));
     }
 
-    void onCreate(Consumer<DocumentInfo> action) {
+    public void onCreate(Consumer<DocumentInfo> action) {
         create.setOnAction(event -> chooseSource(action));
     }
 

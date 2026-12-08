@@ -122,7 +122,13 @@
     -fx-border-color: transparent transparent -review-blue-hover transparent;
     -fx-font-weight: 700;
 }
-.button:focused, .toggle-button.section-tab:focused, .check-box:focused > .box {
+.toggle-button.expand-results {
+    -fx-background-color: transparent;
+    -fx-min-height: 32px;
+    -fx-padding: 4px 8px;
+}
+.toggle-button.expand-results:hover { -fx-background-color: -review-hover; }
+.button:focused, .toggle-button.section-tab:focused, .toggle-button.expand-results:focused, .check-box:focused > .box {
     -fx-border-color: -review-blue;
     -fx-border-width: 2px;
     -fx-border-insets: -1px;
@@ -194,6 +200,11 @@
     -fx-pref-width: 380px;
     -fx-max-width: 380px;
     -fx-border-width: 0 0 0 1px;
+}
+.review-content:analysis-expanded { -fx-padding: 0; }
+.review-content:analysis-expanded > .document-detail {
+    -fx-max-width: -1;
+    -fx-border-width: 0;
 }
 .analysis-options {
     -fx-text-fill: -review-text;

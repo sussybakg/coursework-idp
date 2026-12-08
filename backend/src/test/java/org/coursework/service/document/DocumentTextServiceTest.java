@@ -144,4 +144,23 @@ class DocumentTextServiceTest {
 		verify(repository).updateDocumentText("key-1", "fresh", TextSource.LAYER, true);
 	}
 
+	@Test
+	void imageRequiresOcrEvenWithoutOcrFlag() {
+		when(documents.findByStorageKey("key-1", BOB)).thenReturn(document(DocumentStatus.UPLOADED, DocumentFormat.JPG));
+		when(repository.findText("key-1")).thenReturn(Optional.empty());
+
+		assertThrows(BadRequestException.class, () -> service.extractText("key-1", BOB, false));
+		verify(storage, never()).read(any());
+	}
+
+	@Test
+	void cachedImageTextIsAvailableForReportWithoutOcrFlag() {
+		when(documents.findByStorageKey("key-1", BOB)).thenReturn(document(DocumentStatus.PROCESSED, DocumentFormat.PNG));
+		var recognized = new DocumentTextDTO("Распознанный текст", TextSource.OCR);
+		when(repository.findText("key-1")).thenReturn(Optional.of(recognized));
+
+		assertEquals(recognized, service.extractText("key-1", BOB, false));
+		verify(storage, never()).read(any());
+	}
+
 }

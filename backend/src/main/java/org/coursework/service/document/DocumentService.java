@@ -93,8 +93,8 @@ public class DocumentService {
 
 	public void startOcr(String storageKey, Principal principal) {
 		Document document = findByStorageKey(storageKey, principal);
-		if (document.getFormat() != DocumentFormat.PDF)
-			throw new BadRequestException("OCR доступен только для формата PDF");
+		if (document.getFormat() != DocumentFormat.PDF && !document.getFormat().isImage())
+			throw new BadRequestException("OCR доступен для PDF, JPG и PNG");
 		ocrJobService.start(document);
 	}
 

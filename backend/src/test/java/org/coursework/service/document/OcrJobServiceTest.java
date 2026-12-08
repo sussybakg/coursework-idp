@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import java.time.Instant;
+import java.util.Map;
 
 import org.coursework.exception.request.BadRequestException;
 import org.coursework.model.entity.document.Document;
@@ -41,7 +42,7 @@ class OcrJobServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new OcrJobService(repository, storage, extractor);
+		service = new OcrJobService(repository, storage, Map.of(DocumentFormat.PDF, extractor));
 	}
 
 	@AfterEach

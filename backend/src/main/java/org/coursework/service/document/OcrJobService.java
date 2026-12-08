@@ -1,11 +1,13 @@
 package org.coursework.service.document;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.*;
 import lombok.NonNull;
 import lombok.extern.log4j.Log4j2;
 import org.coursework.exception.request.BadRequestException;
 import org.coursework.model.entity.document.Document;
+import org.coursework.model.enums.document.DocumentFormat;
 import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.model.enums.document.TextSource;
 import org.coursework.processing.extractors.TextExtractor;
@@ -21,16 +23,20 @@ public class OcrJobService implements AutoCloseable {
 	private final Set<String> running = ConcurrentHashMap.newKeySet();
 	private final DocumentRepository repository;
 	private final DocumentStorage storage;
-	private final TextExtractor extractor;
+	private final Map<DocumentFormat, TextExtractor> extractors;
 
-	public OcrJobService(@NonNull DocumentRepository repository, @NonNull DocumentStorage storage, @NonNull TextExtractor ocrExtractor) {
+	public OcrJobService(@NonNull DocumentRepository repository, @NonNull DocumentStorage storage,
+	    @NonNull Map<DocumentFormat, TextExtractor> extractors) {
 		this.repository = repository;
 		this.storage = storage;
-		this.extractor = ocrExtractor;
+		this.extractors = Map.copyOf(extractors);
 	}
 
 	public void start(Document document) {
 		String key = document.getStorageKey();
+		TextExtractor extractor = extractors.get(document.getFormat());
+		if (extractor == null)
+			throw new BadRequestException("OCR недоступен для этого формата");
 		if (!running.add(key))
 			throw new BadRequestException("Распознавание этого документа уже идёт");
 		DocumentStatus previous = document.getStatus();
@@ -38,7 +44,7 @@ public class OcrJobService implements AutoCloseable {
 		try {
 			repository.updateStatus(key, DocumentStatus.PROCESSING);
 			statusChanged = true;
-			pool.execute(() -> run(key));
+			pool.execute(() -> run(key, extractor));
 		} catch (RuntimeException e) {
 			try {
 				if (statusChanged) {
@@ -56,7 +62,7 @@ public class OcrJobService implements AutoCloseable {
 		}
 	}
 
-	private void run(String key) {
+	private void run(String key, TextExtractor extractor) {
 		try {
 			String text = extractor.extract(storage.read(key)).replace("\u0000", "");
 			repository.updateDocumentText(key, text, TextSource.OCR);

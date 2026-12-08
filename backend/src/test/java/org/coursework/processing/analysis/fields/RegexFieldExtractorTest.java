@@ -67,8 +67,26 @@ class RegexFieldExtractorTest {
 	}
 
 	@Test
-	void innWithWrongControlDigitIsIgnored() {
+	void innWithWrongControlDigitIsMarkedForReview() {
 		assertTrue(values("ИНН 7707083894", FieldType.INN).isEmpty());
+		assertEquals(List.of("7707083894"), values("ИНН 7707083894", FieldType.INN_UNVERIFIED));
+	}
+
+	@Test
+	void extractsInnAndKppFromOcrText() {
+		String text = "ООО «Орион», ИНН 7722345967, КПП 772401001, 115404";
+		assertEquals(List.of("7722345967"), values(text, FieldType.INN_UNVERIFIED));
+		assertEquals(List.of("772401001"), values(text, FieldType.KPP));
+	}
+
+	@Test
+	void kppDoesNotMatchThePrefixOfALongerNumber() {
+		assertTrue(values("КПП 7724010012", FieldType.KPP).isEmpty());
+	}
+
+	@Test
+	void kppAllowsLatinLettersInReasonCode() {
+		assertEquals(List.of("7724AB001"), values("кпп: 7724ab001", FieldType.KPP));
 	}
 
 	@Test
