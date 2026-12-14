@@ -47,8 +47,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
 		try {
 			return sessionFactory.fromTransaction(session -> {
 				User owner = session.getReference(User.class, data.ownerId());
-				Document doc = new Document(owner, data.originalFilename(), data.format(), data.sizeBytes(), data.sha256(), data
-				    .storageKey(), DocumentStatus.UPLOADED, Instant.now(), findType(session, DocumentType.UNKNOWN));
+				Document doc = new Document(owner, data.originalFilename(), data.sizeBytes(), data.sha256(), data.storageKey(), DocumentStatus.UPLOADED, Instant
+				    .now(), findType(session, DocumentType.UNKNOWN));
 
 				session.persist(doc);
 				session.flush();
@@ -302,8 +302,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 		}
 		try {
 			return sessionFactory.fromTransaction(
-			    session -> session.createSelectionQuery(STATUS_QUERY, DocumentStatusDTO.class)
-			        .setParameter("storageKey", storageKey).uniqueResultOptional());
+			    session -> session.createSelectionQuery(STATUS_QUERY, DocumentStatusDTO.class).setParameter("storageKey", storageKey).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения статуса документа", e);
 		}
@@ -315,8 +314,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			return Optional.empty();
 		}
 		try {
-			return sessionFactory.fromTransaction(session -> session
-			    .createSelectionQuery(STATUS_QUERY + " and d.owner.id = :ownerId", DocumentStatusDTO.class)
+			return sessionFactory.fromTransaction(session -> session.createSelectionQuery(STATUS_QUERY + " and d.owner.id = :ownerId", DocumentStatusDTO.class)
 			    .setParameter("storageKey", storageKey).setParameter("ownerId", ownerId).uniqueResultOptional());
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения статуса документа", e);

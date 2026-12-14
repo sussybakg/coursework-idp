@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import nu.pattern.OpenCV;
 import org.coursework.exception.document.OcrException;
@@ -18,6 +19,7 @@ import org.coursework.processing.ocr.Line;
 import org.coursework.processing.ocr.PaddleOcr;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.opencv.core.Mat;
 import org.opencv.core.Point;
 
 class ImageOcrExtractorTest {
@@ -50,6 +52,20 @@ class ImageOcrExtractorTest {
 
 		assertThrows(OcrException.class, () -> extractor.extract(imageBytes("jpeg", BufferedImage.TYPE_INT_RGB, 64)));
 		assertThrows(OcrException.class, () -> extractor.extract(new byte[]{1, 2, 3}));
+	}
+
+	@Test
+	void releasesImageWhenRecognitionFails() throws IOException {
+		PaddleOcr ocr = mock(PaddleOcr.class);
+		var captured = new AtomicReference<Mat>();
+		when(ocr.forSettings(SETTINGS)).thenReturn(image -> {
+			captured.set(image);
+			throw new OcrException("Ошибка распознавания");
+		});
+		AbstractOcrExtractor extractor = new ImageOcrExtractor(ocr, () -> SETTINGS);
+		byte[] image = imageBytes("png", BufferedImage.TYPE_INT_RGB, 64);
+		assertThrows(OcrException.class, () -> extractor.extract(image));
+		assertTrue(captured.get().empty());
 	}
 
 	private static byte[] imageBytes(String format, int type, int width) throws IOException {

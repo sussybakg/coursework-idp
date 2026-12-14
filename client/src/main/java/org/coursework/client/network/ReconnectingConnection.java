@@ -9,8 +9,8 @@ import org.coursework.network.protocol.Response;
 
 public class ReconnectingConnection implements Connection {
     private static final Set<Operation> SAFE_TO_REPEAT = EnumSet.of(
-            Operation.GET_DOCUMENT_LIST, Operation.DOWNLOAD_DOCUMENT, Operation.FIND_DUPLICATES,
-            Operation.CLASSIFY, Operation.EXTRACT_TEXT, Operation.SUMMARIZE, Operation.EXTRACT_VALUES,
+            Operation.GET_UPLOAD_LIMIT, Operation.GET_DOCUMENT_LIST, Operation.DOWNLOAD_DOCUMENT, Operation.FIND_DUPLICATES,
+            Operation.CLASSIFY_DOCUMENT, Operation.EXTRACT_TEXT, Operation.SUMMARIZE_DOCUMENT, Operation.EXTRACT_FIELDS,
             Operation.GET_DOCUMENT_STATUS, Operation.GET_REPORT_LIST, Operation.GET_AUDIT_LOG,
             Operation.GET_USER_LIST, Operation.GET_OCR_SETTINGS);
 

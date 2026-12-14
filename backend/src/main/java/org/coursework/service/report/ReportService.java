@@ -59,7 +59,7 @@ public class ReportService {
 		String reportKey = storage.save(pdf);
 		Report saved;
 		try {
-			saved = repository.save(new NewReport(principal.id(), data.title(), documentKey, reportKey, pdf.length));
+			saved = repository.save(new NewReport(principal.id(), analysis.document().getOriginalFilename(), reportKey, pdf.length));
 		} catch (RuntimeException e) {
 			try {
 				storage.delete(reportKey);
@@ -107,14 +107,14 @@ public class ReportService {
 		List<ReportData.FieldRow> fields = a.fields().stream().map(f -> new ReportData.FieldRow(fieldTypeName(f), f.value(), f.label())).toList();
 		String classification = typeName(a.classification().type()) + " (уверенность " + Math.round(a.classification().confidence() * 100) + "%)";
 
-		return new ReportData("Отчёт по документу: " + d.getOriginalFilename(), DATE_TIME.format(Instant.now()), principal
-		    .username(), properties, classification, a.summary(), fields, sourceName(a.text().source()), text, truncated);
+		return new ReportData(Report.titleFor(d.getOriginalFilename()), DATE_TIME.format(Instant.now()), principal.username(), properties, classification, a
+		    .summary(), fields, sourceName(a.text().source()), text, truncated);
 	}
 
 	private static String fieldTypeName(ExtractedField f) {
 		FieldType type = f.type();
 		if (type == null) {
-			return "—";
+			return "-";
 		}
 		return switch (type) {
 			case DATE -> "Дата";
@@ -141,7 +141,7 @@ public class ReportService {
 
 	private static String statusName(DocumentStatus status) {
 		if (status == null) {
-			return "—";
+			return "-";
 		}
 		return switch (status) {
 			case UPLOADED -> "Загружен";

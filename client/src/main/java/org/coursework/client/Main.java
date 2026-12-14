@@ -27,7 +27,7 @@ public class Main extends Application {
         connection = new ReconnectingConnection(new SocketConnection(config.host(), config.port(),
                 config.connectTimeoutMs(), config.readTimeoutMs()));
         userApi = new RemoteUserApi(connection);
-        DocumentApi documents = new RemoteDocumentApi(connection, config.maxFileBytes());
+        DocumentApi documents = new RemoteDocumentApi(connection);
         executor = new BackgroundExecutor();
         StageNavigator navigator = new StageNavigator(stage, userApi, documents, new RemoteReportApi(connection),
                 new RemoteAuditApi(connection), new RemoteOcrSettingsApi(connection), executor);

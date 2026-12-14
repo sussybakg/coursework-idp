@@ -91,7 +91,7 @@ public class ReportPdfRenderer {
 	}
 
 	private static String blankToDash(String s) {
-		return s == null || s.isBlank() ? "—" : s;
+		return s == null || s.isBlank() ? "-" : s;
 	}
 
 	private static byte[] loadResource(String path) {

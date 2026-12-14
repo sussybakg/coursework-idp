@@ -21,47 +21,31 @@ import org.coursework.processing.ocr.util.ImageConverter;
 import org.opencv.core.Mat;
 
 @Log4j2
-public class PdfOcrExtractor implements TextExtractor {
+public class PdfOcrExtractor extends AbstractOcrExtractor {
 	private static final float POINTS_PER_INCH = 72f;
 	private static final float DPI = 250f;
 
-	private final Supplier<Function<Mat, List<Line>>> recognizer;
-
 	public PdfOcrExtractor(PaddleOcr paddleOcr) {
-		this(() -> paddleOcr::recognize);
+		super(paddleOcr);
 	}
 
 	public PdfOcrExtractor(PaddleOcr paddleOcr, Supplier<OcrSettings> settings) {
-		this(() -> paddleOcr.forSettings(settings.get()));
-	}
-
-	private PdfOcrExtractor(Supplier<Function<Mat, List<Line>>> recognizer) {
-		this.recognizer = recognizer;
+		super(paddleOcr, settings);
 	}
 
 	@Override
-	public String extract(byte[] content) {
-		Function<Mat, List<Line>> recognize = recognizer.get();
+	protected String extractContent(byte[] content, Function<Mat, List<Line>> recognize) {
 		StringBuilder text = new StringBuilder();
 		try (PDDocument document = Loader.loadPDF(content, "", null, null, IOUtils.createTempFileOnlyStreamCache())) {
 			int pages = document.getNumberOfPages();
 			for (int page = 0; page < pages; page++) {
-				text.append(recognizePage(document, page, recognize)).append('\n');
+				text.append(recognizeAndRelease(renderPage(document, page), recognize)).append('\n');
 				log.info("Страница {}/{} готова", page + 1, pages);
 			}
 		} catch (IOException e) {
 			throw new OcrException("Не удалось извлечь текст из документа", e);
 		}
 		return text.toString();
-	}
-
-	private static String recognizePage(PDDocument document, int page, Function<Mat, List<Line>> recognize) throws IOException {
-		Mat mat = renderPage(document, page);
-		try {
-			return OcrPage.text(recognize.apply(mat));
-		} finally {
-			mat.release();
-		}
 	}
 
 	private static Mat renderPage(PDDocument document, int page) throws IOException {

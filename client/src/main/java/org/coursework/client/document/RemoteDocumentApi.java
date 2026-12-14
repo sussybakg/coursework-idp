@@ -15,11 +15,9 @@ import org.coursework.network.protocol.Response;
 
 public class RemoteDocumentApi implements DocumentApi {
     private final Connection connection;
-    private final long maxFileBytes;
 
-    public RemoteDocumentApi(Connection connection, long maxFileBytes) {
+    public RemoteDocumentApi(Connection connection) {
         this.connection = connection;
-        this.maxFileBytes = maxFileBytes;
     }
 
     @Override
@@ -27,8 +25,17 @@ public class RemoteDocumentApi implements DocumentApi {
         try {
             long size = Files.size(file);
             if (size == 0) return new OperationResult(false, "Файл пустой", null);
+            Response limit = connection.send(Operation.GET_UPLOAD_LIMIT, null);
+            if (!limit.success()) return OperationResult.from(limit);
+            long maxFileBytes;
+            try {
+                maxFileBytes = Long.parseLong(org.coursework.client.network.JsonField.required(limit.data(), "maxFileBytes"));
+                if (maxFileBytes <= 0) throw new IllegalArgumentException();
+            } catch (IllegalArgumentException e) {
+                return new OperationResult(false, "Сервер вернул неверный предел размера файла", null);
+            }
             if (size > maxFileBytes) {
-                return new OperationResult(false, "Файл больше допустимого размера (" + maxFileBytes / (1024 * 1024) + " МБ)", null);
+                return new OperationResult(false, "Файл больше допустимого размера (" + maxFileBytes + " байт)", null);
             }
             byte[] content = Files.readAllBytes(file);
             String metadata = JsonObject.of(Map.of(
@@ -69,12 +76,12 @@ public class RemoteDocumentApi implements DocumentApi {
 
     @Override
     public OperationResult classify(String storageKey, boolean ocr) {
-        return OperationResult.from(connection.send(Operation.CLASSIFY, analysis(storageKey, ocr)));
+        return OperationResult.from(connection.send(Operation.CLASSIFY_DOCUMENT, analysis(storageKey, ocr)));
     }
 
     @Override
     public OperationResult extractValues(String storageKey, boolean ocr) {
-        return OperationResult.from(connection.send(Operation.EXTRACT_VALUES, analysis(storageKey, ocr)));
+        return OperationResult.from(connection.send(Operation.EXTRACT_FIELDS, analysis(storageKey, ocr)));
     }
 
     @Override
@@ -84,8 +91,13 @@ public class RemoteDocumentApi implements DocumentApi {
     }
 
     @Override
+    public OperationResult summarize(String storageKey, boolean ocr) {
+        return OperationResult.from(connection.send(Operation.SUMMARIZE_DOCUMENT, analysis(storageKey, ocr))).unwrap("summary");
+    }
+
+    @Override
     public OperationResult summarize(String storageKey, boolean ocr, int maxSentences) {
-        return OperationResult.from(connection.send(Operation.SUMMARIZE, summarizeBody(storageKey, ocr, maxSentences))).unwrap("summary");
+        return OperationResult.from(connection.send(Operation.SUMMARIZE_DOCUMENT, summarizeBody(storageKey, ocr, maxSentences))).unwrap("summary");
     }
 
     @Override
@@ -119,5 +131,26 @@ public class RemoteDocumentApi implements DocumentApi {
 
     private static String summarizeBody(String storageKey, boolean ocr, int maxSentences) {
         return JsonObject.of(Map.of("storageKey", storageKey, "ocrRequired", ocr, "maxSentences", maxSentences));
+    }
+
+    @Override
+    public OperationResult prepare(String key, boolean ocr, boolean refresh) {
+        String body = JsonObject.of(Map.of("storageKey", key, "ocrRequired", ocr, "refreshText", refresh));
+        return OperationResult.from(connection.send(Operation.PREPARE_TEXT, body));
+    }
+
+    @Override
+    public OperationResult analyze(String key, boolean ocr) {
+        return OperationResult.from(connection.send(Operation.ANALYZE_DOCUMENT, analysis(key, ocr)));
+    }
+
+    @Override
+    public OperationResult validate(String key, boolean ocr) {
+        return OperationResult.from(connection.send(Operation.VALIDATE_FIELDS, analysis(key, ocr)));
+    }
+
+    @Override
+    public OperationResult statistics() {
+        return OperationResult.from(connection.send(Operation.GET_DOCUMENT_STATISTICS, ""));
     }
 }

@@ -3,36 +3,29 @@ package org.coursework.processing.extractors;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.coursework.exception.document.OcrException;
 import org.coursework.network.protocol.OcrSettings;
+import org.coursework.processing.ocr.Line;
 import org.coursework.processing.ocr.PaddleOcr;
 import org.coursework.processing.ocr.util.ImageConverter;
 import org.opencv.core.Mat;
 
-public final class ImageOcrExtractor implements TextExtractor {
-	private final PaddleOcr ocr;
-	private final Supplier<OcrSettings> settings;
-
+public final class ImageOcrExtractor extends AbstractOcrExtractor {
 	public ImageOcrExtractor(PaddleOcr ocr, Supplier<OcrSettings> settings) {
-		this.ocr = ocr;
-		this.settings = settings;
+		super(ocr, settings);
 	}
 
 	@Override
-	public String extract(byte[] content) {
-		var recognize = ocr.forSettings(settings.get());
-		Mat pixels = readPixels(content);
-		try {
-			String text = OcrPage.text(recognize.apply(pixels));
-			if (text.isBlank())
-				throw new OcrException("На изображении не найден текст");
-			return text;
-		} finally {
-			pixels.release();
-		}
+	protected String extractContent(byte[] content, Function<Mat, List<Line>> recognize) {
+		String text = recognizeAndRelease(readPixels(content), recognize);
+		if (text.isBlank())
+			throw new OcrException("На изображении не найден текст");
+		return text;
 	}
 
 	private static Mat readPixels(byte[] content) {

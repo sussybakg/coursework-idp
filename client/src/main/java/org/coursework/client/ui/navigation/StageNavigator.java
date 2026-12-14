@@ -75,7 +75,7 @@ public class StageNavigator implements Navigator {
         boolean canRead = permissions.contains("DOCUMENT_READ");
         DocumentsView documents = canRead ? new DocumentsView(permissions) : null;
         if (documents != null) pages.put("Документы", new MainView.Page(documents.root(), documents.state()));
-        ReportsView reports = permissions.contains("CREATE_REPORT")
+        ReportsView reports = permissions.contains("REPORT_MANAGE")
                 ? new ReportsView(documents == null ? FXCollections.emptyObservableList() : documents.documents())
                 : null;
         ReportsPresenter reportsPresenter = reports == null ? null : new ReportsPresenter(reports, reportApi, executor, this);
@@ -93,7 +93,7 @@ public class StageNavigator implements Navigator {
         }
 
         SettingsView settings = null;
-        if (permissions.contains("ROLE_MANAGE")) {
+        if (permissions.contains("OCR_SETTINGS_MANAGE")) {
             settings = new SettingsView(ClientConfig.envPath());
             SettingsView settingsView = settings;
             settings.onOcrSettings(() -> new OcrSettingsDialog(ocrSettingsApi, executor, this).show(settingsView.root()));
@@ -109,14 +109,10 @@ public class StageNavigator implements Navigator {
                         main.show("Отчёты");
                         reportsPresenter.createFor(document, ocr);
                     });
-            if (reportsPresenter != null && permissions.contains("BASIC_ANALYSIS")) {
+            if (reportsPresenter != null && permissions.contains("DOCUMENT_ANALYSIS")) {
                 reports.onCreate(document -> {
-                    if (document.isImage()) {
-                        main.show("Документы");
-                        documentsPresenter.createImageReport(document);
-                    } else {
-                        reportsPresenter.createFor(document, false);
-                    }
+                    main.show("Документы");
+                    documentsPresenter.createSelectedReport(document);
                 });
             }
         }

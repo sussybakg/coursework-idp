@@ -35,6 +35,6 @@ public class CreateReportAction implements Action {
 
 	@Override
 	public Permission getPermission() {
-		return Permission.CREATE_REPORT;
+		return Permission.REPORT_MANAGE;
 	}
 }

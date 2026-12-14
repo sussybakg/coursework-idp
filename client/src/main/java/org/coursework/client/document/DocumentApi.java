@@ -7,6 +7,11 @@ import org.coursework.client.network.DownloadResult;
 import org.coursework.client.user.OperationResult;
 
 public interface DocumentApi {
+    OperationResult prepare(String key, boolean ocr, boolean refresh);
+    OperationResult analyze(String key, boolean ocr);
+    OperationResult validate(String key, boolean ocr);
+    OperationResult statistics();
+
     OperationResult upload(Path file);
 
     List<DocumentInfo> list();
@@ -24,6 +29,8 @@ public interface DocumentApi {
     }
 
     OperationResult extractText(String storageKey, boolean ocr, boolean refreshText);
+
+    OperationResult summarize(String storageKey, boolean ocr);
 
     OperationResult summarize(String storageKey, boolean ocr, int maxSentences);
 

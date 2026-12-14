@@ -20,7 +20,7 @@ class RemoteReportApiTest {
     @Test
     void readsReportsWithLegacyDefaults() {
         when(connection.send(Operation.GET_REPORT_LIST, ""))
-                .thenReturn(new Response(1, true, "", "[{\"id\":12,\"sourceStorageKey\":\"doc\"}]"));
+                .thenReturn(new Response(1, true, "", "[{\"id\":12,\"sourceFilename\":\"doc\"}]"));
 
         assertEquals(List.of(new ReportInfo(12, "Отчёт", "doc", "", "READY", "pdf")), api.listReports());
     }
@@ -28,7 +28,7 @@ class RemoteReportApiTest {
     @Test
     void exportsFileAndRejectsMissingPayload() {
         byte[] content = {1, 2, 3};
-        when(connection.send(Operation.EXPORT, "{\"id\":12}"))
+        when(connection.send(Operation.DOWNLOAD_REPORT, "{\"id\":12}"))
                 .thenReturn(new Response(1, true, "", null, content), new Response(2, true, "", null));
 
         var exported = api.exportReport(12);

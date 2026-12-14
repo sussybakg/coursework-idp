@@ -66,7 +66,7 @@ class DocumentTextServiceTest {
 		} catch (ReflectiveOperationException e) {
 			throw new RuntimeException(e);
 		}
-		return new Document(owner, "f." + format.name().toLowerCase(), format, 10, "sha", "key-1", status, Instant
+		return new Document(owner, "f." + format.name().toLowerCase(), 10, "sha", "key-1", status, Instant
 		    .parse("2026-01-01T00:00:00Z"), new DocumentTypeEntity("UNKNOWN", "—"));
 	}
 

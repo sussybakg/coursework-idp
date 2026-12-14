@@ -168,7 +168,7 @@ public final class AuditLogView {
     }
 
     private static String localTime(String value) {
-        if (value == null || value.isBlank()) return "—";
+        if (value == null || value.isBlank()) return "-";
         try {
             return DATE_TIME.format(Instant.parse(value));
         } catch (DateTimeParseException e) {

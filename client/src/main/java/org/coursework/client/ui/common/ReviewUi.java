@@ -134,7 +134,7 @@ public final class ReviewUi {
     }
 
     public static String display(String value) {
-        return value == null || value.isBlank() ? "—" : value;
+        return value == null || value.isBlank() ? "-" : value;
     }
 
     public static String date(String value) {

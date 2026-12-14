@@ -31,9 +31,10 @@ public class Document {
 	@Column(nullable = false)
 	private String originalFilename;
 
-	@Enumerated(STRING)
-	@Column(nullable = false)
-	private DocumentFormat format;
+	@Transient
+	public DocumentFormat getFormat() {
+		return DocumentFormat.fromFilename(originalFilename).orElseThrow(() -> new IllegalStateException("Неизвестный формат сохранённого документа"));
+	}
 
 	@Column(nullable = false)
 	private long sizeBytes;
@@ -58,10 +59,9 @@ public class Document {
 	public Document() {
 	}
 
-	public Document(@NonNull User owner, @NonNull String originalFilename, @NonNull DocumentFormat format, long sizeBytes, @NonNull String sha256,
-	    @NonNull String storageKey, @NonNull DocumentStatus status, @NonNull Instant uploadedAt, @NonNull DocumentTypeEntity type) {
+	public Document(@NonNull User owner, @NonNull String originalFilename, long sizeBytes, @NonNull String sha256, @NonNull String storageKey,
+	    @NonNull DocumentStatus status, @NonNull Instant uploadedAt, @NonNull DocumentTypeEntity type) {
 		this.docTypeEntity = type;
-		this.format = format;
 		this.originalFilename = originalFilename;
 		this.owner = owner;
 		this.sha256 = sha256;

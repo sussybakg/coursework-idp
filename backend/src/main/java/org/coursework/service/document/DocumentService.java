@@ -16,7 +16,6 @@ import org.coursework.model.dto.document.NewDocument;
 import org.coursework.model.dto.user.Principal;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentFormat;
-import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.model.enums.user.Role;
 import org.coursework.repository.document.DocumentRepository;
 import org.coursework.storage.DocumentStorage;
@@ -36,9 +35,9 @@ public class DocumentService {
 		this.ocrJobService = ocrJobService;
 	}
 
-	public DocumentDTO upload(Principal principal, String originalFilename, String sha256, DocumentFormat format, byte[] content) {
+	public DocumentDTO upload(Principal principal, String originalFilename, String sha256, byte[] content) {
 		String storageKey = storage.save(content);
-		NewDocument data = new NewDocument(principal.id(), originalFilename, format, content.length, sha256, storageKey);
+		NewDocument data = new NewDocument(principal.id(), originalFilename, content.length, sha256, storageKey);
 		Document saved;
 		try {
 			saved = repository.upload(data);

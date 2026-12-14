@@ -1,27 +1,45 @@
 package org.coursework.client.config;
 
 import io.github.cdimascio.dotenv.Dotenv;
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.Path;
 
-public record ClientConfig(String host, int port, int connectTimeoutMs, int readTimeoutMs, long maxFileBytes) {
+public record ClientConfig(String host, int port, int connectTimeoutMs, int readTimeoutMs) {
+    private static final String DEFAULT_ENV = """
+            SERVER_ADDRESS=localhost
+            SERVER_PORT=6666
+            CONNECT_TIMEOUT=3000
+            READ_TIMEOUT=300000
+            """;
+
     public static Path envPath() {
-        String override = System.getProperty("app.env.path");
-        if (override != null) return Path.of(override).toAbsolutePath().normalize();
-        Path local = Path.of(".env").toAbsolutePath();
-        return Files.exists(local) ? local : Path.of(System.getProperty("user.home"), ".idp-client.env");
+        return Path.of(".env").toAbsolutePath().normalize();
     }
 
     public static ClientConfig load() {
-        Path path = envPath();
+        return loadFrom(envPath());
+    }
+
+    static ClientConfig loadFrom(Path path) {
+        try {
+            Files.writeString(path, DEFAULT_ENV, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        } catch (FileAlreadyExistsException e) {
+            if (!Files.isRegularFile(path)) {
+                throw new IllegalStateException("Путь к настройкам не является файлом: " + path, e);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Не удалось создать файл настроек: " + path, e);
+        }
         Dotenv env = Dotenv.configure().directory(path.getParent().toString())
-                .filename(path.getFileName().toString()).ignoreIfMissing().load();
+                .filename(path.getFileName().toString()).load();
         return new ClientConfig(
                 env.get("SERVER_ADDRESS", "localhost"),
                 (int) number(env, "SERVER_PORT", 6666),
                 (int) number(env, "CONNECT_TIMEOUT", 3000),
-                (int) number(env, "READ_TIMEOUT", 300_000),
-                number(env, "MAX_FILE_BYTES", 20L * 1024 * 1024));
+                (int) number(env, "READ_TIMEOUT", 300_000));
     }
 
     private static long number(Dotenv env, String key, long defaultValue) {

@@ -54,7 +54,7 @@ public class DocumentAnalysisService {
 		return new DocumentAnalysis(documents.findByStorageKey(storageKey, principal), text, fields, classification, summary);
 	}
 
-	private List<ExtractedField> fieldsOf(String storageKey, String text) {
+	List<ExtractedField> fieldsOf(String storageKey, String text) {
 		return repository.findFields(storageKey).orElseGet(() -> {
 			List<ExtractedField> fields = fieldExtractor.extract(text);
 			repository.saveFields(storageKey, text, fields);

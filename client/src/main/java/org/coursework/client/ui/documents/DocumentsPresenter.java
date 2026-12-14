@@ -1,6 +1,8 @@
 package org.coursework.client.ui.documents;
 
 import java.nio.file.Path;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -25,6 +27,8 @@ import org.coursework.client.ui.navigation.Navigator;
 import org.coursework.client.user.OperationResult;
 
 public final class DocumentsPresenter {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private final boolean allowAnalysis;
     private record Analysis(String result, TableData fields, String text, String error) {}
 
     private final DocumentsView view;
@@ -41,6 +45,7 @@ public final class DocumentsPresenter {
                               BiConsumer<DocumentInfo, Boolean> report) {
         this.view = view;
         this.api = api;
+        allowAnalysis = permissions.contains("DOCUMENT_ANALYSIS");
         this.scheduler = scheduler;
         this.report = report;
         call = new NetworkCall(executor, navigator, busy -> view.setBusy(busy || waitingForOcr), this::error);
@@ -59,7 +64,11 @@ public final class DocumentsPresenter {
             if (target != null) deliver(target);
         }));
         actions.add(action("Извлечь текст", this::extractText));
-        if (permissions.contains("BASIC_ANALYSIS")) {
+        if (allowAnalysis) {
+            view.statistics.setOnAction(event -> statistics());
+            actions.add(action("Проверить реквизиты", this::validateFields));
+            actions.add(action("Определить тип", () -> partial(true)));
+            actions.add(action("Извлечь реквизиты", () -> partial(false)));
             actions.add(action("Показать краткое содержание", this::summarize));
             actions.add(action("Найти дубликаты", this::duplicates));
         }
@@ -68,15 +77,15 @@ public final class DocumentsPresenter {
         refresh(null);
     }
 
-    public void createImageReport(DocumentInfo document) {
+    public void createSelectedReport(DocumentInfo document) {
+        if (document == null) return;
         view.selectDocument(document);
-        createReport(document, true);
+        createReport(document, false);
     }
 
     private void createReport(DocumentInfo document, boolean ocr) {
         if (document == null || waitingForOcr) return;
-        if (ocr) withOcr(document, () -> report.accept(document, true));
-        else report.accept(document, false);
+        prepare(document, ocr, false, () -> report.accept(document, ocr));
     }
 
     private void refresh(String key) {
@@ -130,29 +139,50 @@ public final class DocumentsPresenter {
         if (document == null || waitingForOcr) return;
         boolean ocr = view.useOcr();
         boolean refreshText = view.refreshText();
-        Runnable analyze = () -> call.run(() -> analyzeDocument(document.storageKey(), ocr, refreshText),
-                result -> apply(document, result));
-        if (ocr) withOcr(document, refreshText, analyze);
-        else analyze.run();
+        prepare(document, ocr, refreshText, () -> run(() -> api.analyze(document.storageKey(), ocr), result -> {
+            JsonNode data = JSON.readTree(result.data());
+            String output = "Классификация\n" + format(data.path("classification").toString())
+                    + "\n\nКраткое содержание\n" + data.path("summary").asString("");
+            apply(document, new Analysis(output, TableParser.parse(data.path("fields").toString(), "Значение"),
+                    data.path("text").asString(""), null));
+        }));
     }
 
-    private Analysis analyzeDocument(String key, boolean ocr, boolean refreshText) {
-        OperationResult refreshed = refreshText && !ocr ? api.extractText(key, false, true) : null;
-        if (refreshed != null && !refreshed.success()) return new Analysis(null, null, null, refreshed.message());
-        OperationResult classification = api.classify(key, ocr);
-        if (!classification.success()) return new Analysis(null, null, null, classification.message());
-        OperationResult fields = api.extractValues(key, ocr);
-        OperationResult text = refreshed == null ? api.extractText(key, ocr) : refreshed;
-        String output = "Классификация\n" + format(classification.data());
-        TableData extracted = fields.success() ? TableParser.parse(fields.data(), "Значение") : null;
-        String failure = !fields.success() ? fields.message() : !text.success() ? text.message() : null;
-        return new Analysis(output, extracted, text.success() ? text.data() : null, failure);
+    private void partial(boolean classification) {
+        DocumentInfo doc = view.selected();
+        if (doc == null || waitingForOcr) return;
+        boolean ocr = view.useOcr();
+        prepare(doc, ocr, false, () -> run(() -> classification ? api.classify(doc.storageKey(), ocr)
+                : api.extractValues(doc.storageKey(), ocr), result -> {
+            Analysis previous = analyses.get(doc.storageKey());
+            apply(doc, new Analysis(classification ? format(result.data()) : "Реквизиты документа",
+                    classification ? null : TableParser.parse(result.data(), "Значение"),
+                    previous == null ? null : previous.text(), null));
+        }));
+    }
+
+    private void validateFields() {
+        DocumentInfo doc = view.selected();
+        if (doc == null || waitingForOcr) return;
+        boolean ocr = view.useOcr();
+        prepare(doc, ocr, false, () -> run(() -> api.validate(doc.storageKey(), ocr), result -> {
+            JsonNode data = JSON.readTree(result.data());
+            DocumentDialogs.validation(view.root(), doc.filename(), data);
+        }));
+    }
+
+    private void statistics() {
+        run(api::statistics, result -> {
+            JsonNode data = JSON.readTree(result.data());
+            DocumentDialogs.statistics(view.root(), data);
+        });
     }
 
     private void apply(DocumentInfo document, Analysis output) {
         analyses.put(document.storageKey(), output);
         if (view.selected() != null && view.selected().storageKey().equals(document.storageKey())) {
             view.setAnalysis(output.result(), output.fields(), output.text());
+            view.showResultTab();
             if (output.error() != null) error(output.error());
             else view.clearNotification();
         }
@@ -162,13 +192,12 @@ public final class DocumentsPresenter {
         DocumentInfo document = view.selected();
         if (document == null || waitingForOcr) return;
         boolean ocr = view.useOcr();
-        Runnable summarize = () -> run(() -> api.summarize(document.storageKey(), ocr, 10), result -> {
+        Runnable summarize = () -> run(() -> api.summarize(document.storageKey(), ocr), result -> {
             Analysis previous = analyses.get(document.storageKey());
             apply(document, new Analysis("Краткое содержание\n" + result.data(),
                     previous == null ? null : previous.fields(), previous == null ? null : previous.text(), null));
         });
-        if (ocr) withOcr(document, summarize);
-        else summarize.run();
+        prepare(document, ocr, false, summarize);
     }
 
     private void extractText() {
@@ -181,7 +210,7 @@ public final class DocumentsPresenter {
                     result.data(), null));
             if (view.selected() != null && view.selected().storageKey().equals(document.storageKey())) view.showTextTab();
         });
-        if (ocr) withOcr(document, extract);
+        if (allowAnalysis) prepare(document, ocr, view.refreshText(), extract);
         else extract.run();
     }
 
@@ -207,21 +236,13 @@ public final class DocumentsPresenter {
         });
     }
 
-    private void withOcr(DocumentInfo document, Runnable continuation) {
-        withOcr(document, false, continuation);
-    }
-
-    private void withOcr(DocumentInfo document, boolean refreshText, Runnable continuation) {
-        call.run(() -> api.status(document.storageKey()), status -> {
-            if (!status.success()) {
-                error(status.message());
-            } else if (status.status().hasOcrText() && !refreshText) {
-                view.updateDocumentStatus(document.storageKey(), status.status().state());
-                continuation.run();
-            } else if (status.status().isProcessing()) {
-                waitForOcr(document, continuation, 150);
-            } else {
-                run(() -> api.startOcr(document.storageKey()), result -> waitForOcr(document, continuation, 150));
+    private void prepare(DocumentInfo document, boolean ocr, boolean refresh, Runnable continuation) {
+        run(() -> api.prepare(document.storageKey(), ocr, refresh), result -> {
+            if (refresh) analyses.remove(document.storageKey());
+            switch (JSON.readTree(result.data()).asString("")) {
+                case "READY" -> continuation.run();
+                case "WAIT" -> waitForOcr(document, continuation, 150);
+                default -> error("Неизвестный ответ сервера при подготовке текста");
             }
         });
     }
@@ -236,7 +257,7 @@ public final class DocumentsPresenter {
             } else {
                 finishOcr();
                 if (result.success()) view.updateDocumentStatus(document.storageKey(), result.status().state());
-                if (result.success() && result.status().hasOcrText()) continuation.run();
+                if (result.success() && result.status().ocrReady()) continuation.run();
                 else error(result.success() ? "Распознавание не завершилось успешно." : result.message());
             }
         }, this::finishOcr));

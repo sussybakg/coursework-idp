@@ -77,7 +77,7 @@ class DocumentServiceTest {
 	}
 
 	private static Document document(long ownerId, DocumentFormat format) {
-		return new Document(owner(ownerId), "f." + format.name().toLowerCase(), format, 10, "sha", "key-1", DocumentStatus.UPLOADED, Instant
+		return new Document(owner(ownerId), "f." + format.name().toLowerCase(), 10, "sha", "key-1", DocumentStatus.UPLOADED, Instant
 		    .parse("2026-01-01T00:00:00Z"), new DocumentTypeEntity("UNKNOWN", "—"));
 	}
 
@@ -89,7 +89,7 @@ class DocumentServiceTest {
 		when(repository.upload(any())).thenReturn(document(1, DocumentFormat.PDF));
 		when(mapper.toDto(any())).thenReturn(new DocumentDTO("f.pdf", DocumentFormat.PDF, 3, "sha", "key-1", DocumentStatus.UPLOADED, "t", "—"));
 
-		DocumentDTO dto = service.upload(ADMIN, "f.pdf", "sha", DocumentFormat.PDF, content);
+		DocumentDTO dto = service.upload(ADMIN, "f.pdf", "sha", content);
 
 		assertEquals("key-1", dto.storageKey());
 		verify(storage).save(content);
@@ -103,7 +103,7 @@ class DocumentServiceTest {
 		when(storage.save(content)).thenReturn("key-1");
 		when(repository.upload(any())).thenThrow(new RuntimeException("db fail"));
 
-		assertThrows(RuntimeException.class, () -> service.upload(ADMIN, "f.pdf", "sha", DocumentFormat.PDF, content));
+		assertThrows(RuntimeException.class, () -> service.upload(ADMIN, "f.pdf", "sha", content));
 		verify(storage).delete("key-1");
 	}
 
@@ -115,7 +115,7 @@ class DocumentServiceTest {
 		when(repository.upload(any())).thenReturn(document(1, DocumentFormat.PDF));
 		when(mapper.toDto(any())).thenThrow(new IllegalStateException("mapping failed"));
 
-		assertThrows(IllegalStateException.class, () -> service.upload(ADMIN, "f.pdf", "sha", DocumentFormat.PDF, content));
+		assertThrows(IllegalStateException.class, () -> service.upload(ADMIN, "f.pdf", "sha", content));
 		verify(storage, never()).delete("key-1");
 	}
 
@@ -129,7 +129,7 @@ class DocumentServiceTest {
 		when(repository.upload(any())).thenThrow(dbFailure);
 		doThrow(cleanupFailure).when(storage).delete("key-1");
 
-		var error = assertThrows(IllegalStateException.class, () -> service.upload(ADMIN, "f.pdf", "sha", DocumentFormat.PDF, content));
+		var error = assertThrows(IllegalStateException.class, () -> service.upload(ADMIN, "f.pdf", "sha", content));
 		assertSame(dbFailure, error);
 		assertSame(cleanupFailure, error.getSuppressed()[0]);
 	}

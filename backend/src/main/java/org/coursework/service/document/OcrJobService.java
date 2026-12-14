@@ -25,8 +25,7 @@ public class OcrJobService implements AutoCloseable {
 	private final DocumentStorage storage;
 	private final Map<DocumentFormat, TextExtractor> extractors;
 
-	public OcrJobService(@NonNull DocumentRepository repository, @NonNull DocumentStorage storage,
-	    @NonNull Map<DocumentFormat, TextExtractor> extractors) {
+	public OcrJobService(@NonNull DocumentRepository repository, @NonNull DocumentStorage storage, @NonNull Map<DocumentFormat, TextExtractor> extractors) {
 		this.repository = repository;
 		this.storage = storage;
 		this.extractors = Map.copyOf(extractors);

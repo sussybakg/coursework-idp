@@ -1,4 +1,4 @@
 package org.coursework.model.dto.report;
 
-public record ReportDTO(long id, String title, String sourceStorageKey, long sizeBytes, String createdAt) {
+public record ReportDTO(long id, String title, String sourceFilename, long sizeBytes, String createdAt) {
 }

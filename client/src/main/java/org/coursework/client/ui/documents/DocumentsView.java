@@ -79,6 +79,7 @@ public final class DocumentsView {
     final Button report = button("Отчёт", "secondary");
     final Button open = button("Открыть", "ghost");
     final Button upload = button("Загрузить", "primary");
+    final Button statistics = button("Статистика", "secondary");
     final Button analyzeRight = button("Анализировать", "primary");
     private final Set<String> permissions;
     private final boolean allowAnalysis;
@@ -88,7 +89,7 @@ public final class DocumentsView {
 
     public DocumentsView(Set<String> permissions) {
         this.permissions = permissions;
-        allowAnalysis = permissions.contains("BASIC_ANALYSIS");
+        allowAnalysis = permissions.contains("DOCUMENT_ANALYSIS");
         VBox center = createPreview();
         VBox right = createDetail();
         HBox content = new HBox(20, center, right);
@@ -112,7 +113,10 @@ public final class DocumentsView {
             filtered.setPredicate(document -> document.filename().toLowerCase(Locale.ROOT).contains(query));
             updateSummary();
         });
-        VBox sidebar = new VBox(12, count, searchBox(search), list, upload);
+        VBox sidebar = new VBox(12, count, searchBox(search), list, statistics, upload);
+        statistics.setMaxWidth(Double.MAX_VALUE);
+        statistics.setVisible(allowAnalysis);
+        statistics.setManaged(allowAnalysis);
         sidebar.getStyleClass().add("document-sidebar");
         list.getStyleClass().add("document-list");
         list.setFixedCellSize(50);
@@ -238,9 +242,10 @@ public final class DocumentsView {
     public DocumentInfo selected() { return list.getSelectionModel().getSelectedItem(); }
     boolean useOcr() {
         DocumentInfo doc = selected();
-        return doc != null && allowAnalysis && (doc.isImage() || doc.isPdf() && ocr.isSelected());
+        return doc != null && allowAnalysis && doc.isPdf() && ocr.isSelected();
     }
     boolean refreshText() { return refreshText.isSelected(); }
+    void showResultTab() { resultTab.setSelected(true); }
     void showTextTab() { textTab.setSelected(true); }
 
     void onSelection(java.util.function.Consumer<DocumentInfo> action) {
@@ -312,11 +317,11 @@ public final class DocumentsView {
         boolean pdf = doc != null && doc.isPdf() && allowAnalysis;
         // Preserve the preference while other types are selected.
         ocr.setVisible(pdf);
-        formatValue.setText(doc == null ? "—" : format(doc));
-        sizeValue.setText(doc == null ? "—" : size(doc));
-        dateValue.setText(doc == null ? "—" : date(doc.uploadedAt()));
+        formatValue.setText(doc == null ? "-" : format(doc));
+        sizeValue.setText(doc == null ? "-" : size(doc));
+        dateValue.setText(doc == null ? "-" : date(doc.uploadedAt()));
         statusValue.setGraphic(doc == null ? null : status(doc));
-        statusValue.setText(doc == null ? "—" : null);
+        statusValue.setText(doc == null ? "-" : null);
         updateSummary();
         updateButtons();
     }
@@ -329,9 +334,10 @@ public final class DocumentsView {
 
     private void updateButtons() {
         boolean none = selected() == null;
+        statistics.setDisable(busy);
         upload.setDisable(busy);
         open.setDisable(none || busy);
-        report.setDisable(none || busy || !permissions.contains("CREATE_REPORT"));
+        report.setDisable(none || busy || !permissions.contains("REPORT_MANAGE"));
         analyzeRight.setDisable(none || busy || !allowAnalysis);
         analysisOptions.setDisable(none || busy);
     }
@@ -505,7 +511,7 @@ public final class DocumentsView {
             case "PROCESSING" -> statusLabel("В обработке", "warning");
             case "FAILED" -> statusLabel("Ошибка", "error");
             case "UPLOADED", "PROCESSED" -> statusLabel("Готов", "success");
-            default -> statusLabel("—", "neutral");
+            default -> statusLabel("-", "neutral");
         };
     }
 }

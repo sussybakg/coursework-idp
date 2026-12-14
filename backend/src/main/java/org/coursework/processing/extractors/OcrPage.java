@@ -8,7 +8,8 @@ import org.coursework.processing.ocr.text.TextCleaner;
 final class OcrPage {
 	private static final int MAX_PIXELS = 8_000_000;
 	private static final int MAX_SIDE = 4096;
-	// Allow room for the raster, conversion buffers and the rest of the OCR pipeline.
+	// Allow room for the raster, conversion buffers and the rest of the OCR
+	// pipeline.
 	private static final int HEAP_BYTES_PER_PIXEL = 32;
 
 	private OcrPage() {

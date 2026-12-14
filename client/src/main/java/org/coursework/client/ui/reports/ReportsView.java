@@ -51,17 +51,12 @@ public final class ReportsView {
         table(table, "Отчётов пока нет. Сформируйте первый отчёт.");
         table.getColumns().setAll(List.of(
                 column("Название", 320, report -> new Label(report.title())),
-                column("Документ", 280, report -> new Label(sourceName(report))),
+                column("Документ", 280, report -> new Label(report.sourceFilename())),
                 column("Дата", 145, report -> label(date(report.createdAt()))),
                 column("Статус", 150, ReportsView::status)));
         VBox.setVgrow(table, Priority.ALWAYS);
         table.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> updateDetails());
         search.textProperty().addListener((obs, previous, current) -> filter());
-        documents.addListener((javafx.beans.InvalidationListener) ignored -> {
-            filter();
-            table.refresh();
-            updateDetails();
-        });
         details.getStyleClass().addAll("card", "padded-card", "report-details");
         root.getChildren().setAll(row(searchBox(search), spacer(), create), table, details, message);
         updateDetails();
@@ -73,7 +68,7 @@ public final class ReportsView {
     private void filter() {
         String query = search.getText().strip().toLowerCase(Locale.ROOT);
         filtered.setPredicate(report -> report.title().toLowerCase(Locale.ROOT).contains(query)
-                || sourceName(report).toLowerCase(Locale.ROOT).contains(query));
+                || report.sourceFilename().toLowerCase(Locale.ROOT).contains(query));
     }
 
     public void onCreate(Consumer<DocumentInfo> action) {
@@ -130,7 +125,7 @@ public final class ReportsView {
             details.getChildren().setAll(label("Выберите отчёт, чтобы увидеть детали", "muted"));
         } else {
             HBox data = row(pair("Название", label(selected.title())),
-                    pair("Документ", label(sourceName(selected))),
+                    pair("Документ", label(selected.sourceFilename())),
                     pair("Дата", label(date(selected.createdAt()))), pair("Статус", status(selected)));
             data.setSpacing(28);
             details.getChildren().setAll(label("Детали выбранного отчёта", "subheading"), data,
@@ -174,17 +169,12 @@ public final class ReportsView {
         state.error();
     }
 
-    private String sourceName(ReportInfo report) {
-        return documents.stream().filter(doc -> doc.storageKey().equals(report.sourceStorageKey()))
-                .map(DocumentInfo::filename).findFirst().orElseGet(() -> display(report.sourceStorageKey()));
-    }
-
     private static Label status(ReportInfo report) {
         return switch (report.status()) {
             case "PROCESSING" -> statusLabel("В обработке", "warning");
             case "FAILED" -> statusLabel("Ошибка", "error");
             case "READY" -> statusLabel("Готов", "success");
-            default -> statusLabel("—", "neutral");
+            default -> statusLabel("-", "neutral");
         };
     }
 }

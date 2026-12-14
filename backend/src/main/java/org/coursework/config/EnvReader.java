@@ -14,8 +14,12 @@ final class EnvReader {
 	private EnvReader() {
 	}
 
+	static String optional(String name) {
+		return DOTENV.get(name);
+	}
+
 	static String required(String name) {
-		String raw = DOTENV.get(name);
+		String raw = optional(name);
 		if (raw == null || raw.isBlank()) {
 			throw new BadEnvVariableException("Не задана обязательная переменная окружения " + name);
 		}

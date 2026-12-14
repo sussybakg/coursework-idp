@@ -27,7 +27,7 @@ public class RemoteUserApi implements UserApi {
 
     @Override
     public OperationResult register(String username, String password, String role) {
-        return send(Operation.REGISTER, JsonObject.of(Map.of("username", username, "password", password, "role", role))).unwrap("id");
+        return send(Operation.CREATE_USER, JsonObject.of(Map.of("username", username, "password", password, "role", role))).unwrap("id");
     }
 
     @Override

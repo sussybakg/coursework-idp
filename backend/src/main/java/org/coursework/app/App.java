@@ -18,6 +18,8 @@ import org.coursework.mapper.report.ReportMapper;
 import org.coursework.mapper.user.UserMapper;
 import org.coursework.model.enums.document.DocumentFormat;
 import org.coursework.network.action.Action;
+import org.coursework.network.action.analysis.WorkflowAction;
+import org.coursework.service.document.DocumentWorkflow;
 import org.coursework.network.action.analysis.ClassifyDocumentAction;
 import org.coursework.network.action.analysis.ExtractFieldsAction;
 import org.coursework.network.action.analysis.ExtractTextAction;
@@ -124,10 +126,10 @@ public class App {
 		DocumentMapper documentMapper = new DocumentMapper(json);
 
 		PaddleOcr paddleOcr = createOcr(ocrConfig);
-		OcrSettingsService ocrSettings = new OcrSettingsService(new HibernateOcrSettingsRepository(sessionFactory, json), ocrConfig.settings());
+		OcrSettingsService ocrSettings = new OcrSettingsService(new HibernateOcrSettingsRepository(sessionFactory), ocrConfig.settings());
 		ImageOcrExtractor imageOcr = new ImageOcrExtractor(paddleOcr, ocrSettings::current);
-		OcrJobService ocrJobService = new OcrJobService(documentRepository, documentStorage,
-		    Map.of(DocumentFormat.PDF, new PdfOcrExtractor(paddleOcr, ocrSettings::current), DocumentFormat.JPG, imageOcr, DocumentFormat.PNG, imageOcr));
+		OcrJobService ocrJobService = new OcrJobService(documentRepository, documentStorage, Map.of(DocumentFormat.PDF,
+		    new PdfOcrExtractor(paddleOcr, ocrSettings::current), DocumentFormat.JPG, imageOcr, DocumentFormat.PNG, imageOcr));
 		DocumentService documentService = new DocumentService(documentRepository, documentStorage, documentMapper, ocrJobService);
 		DocumentTextService textService = new DocumentTextService(documentService, documentRepository, documentStorage, new TextExtractorRegistry(serverConfig
 		    .documentCharset()));
@@ -144,6 +146,9 @@ public class App {
 		Map<Operation, Action> actions = new EnumMap<>(Operation.class);
 		actions.putAll(userActions(userService, new UserMapper(json), permissions));
 		actions.putAll(documentActions(documentService, textService, analysisService, documentMapper));
+		WorkflowAction workflow = new WorkflowAction(new DocumentWorkflow(documentService, textService, analysisService), documentMapper, json);
+		for (Operation operation : List.of(Operation.ANALYZE_DOCUMENT, Operation.VALIDATE_FIELDS, Operation.GET_DOCUMENT_STATISTICS, Operation.PREPARE_TEXT))
+			actions.put(operation, workflow);
 		actions.putAll(reportActions(reportService, reportMapper, documentMapper));
 		actions.put(Operation.GET_AUDIT_LOG, new GetAuditLogAction(auditService, json));
 		OcrSettingsAction ocrSettingsAction = new OcrSettingsAction(ocrSettings, json);
@@ -161,7 +166,7 @@ public class App {
 
 	private static Map<Operation, Action> userActions(UserService userService, UserMapper userMapper, RolePermissionRegistry permissions) {
 		UserValidator validator = new UserValidator();
-		return Map.of(Operation.LOGIN, new LoginAction(userService, userMapper, validator, permissions), Operation.REGISTER,
+		return Map.of(Operation.LOGIN, new LoginAction(userService, userMapper, validator, permissions), Operation.CREATE_USER,
 		    new RegisterAction(userService, userMapper, validator), Operation.DISCONNECT, new DisconnectAction(), Operation.LOGOUT, new LogoutAction(),
 		    Operation.DELETE_USER, new DeleteUserAction(userService, userMapper), Operation.GET_USER_LIST, new ListUsersAction(userService, userMapper),
 		    Operation.UPDATE_USER, new UpdateUserAction(userService, userMapper, validator));
@@ -169,21 +174,22 @@ public class App {
 
 	private static Map<Operation, Action> documentActions(DocumentService documents, DocumentTextService texts, DocumentAnalysisService analysis,
 	    DocumentMapper mapper) {
-		return Map.ofEntries(Map.entry(Operation.UPLOAD_DOCUMENT, new UploadDocumentAction(documents, mapper, new MetadataValidator())),
+		return Map.ofEntries(Map.entry(Operation.GET_UPLOAD_LIMIT, new org.coursework.network.action.document.GetUploadLimitAction()),
+		    Map.entry(Operation.UPLOAD_DOCUMENT, new UploadDocumentAction(documents, mapper, new MetadataValidator())),
 		    Map.entry(Operation.DELETE_DOCUMENT, new DeleteDocumentAction(documents, mapper)),
 		    Map.entry(Operation.DOWNLOAD_DOCUMENT, new DownloadDocumentByStorageKeyAction(documents, mapper)),
 		    Map.entry(Operation.GET_DOCUMENT_LIST, new FindAllDocumentsAction(documents, mapper)),
 		    Map.entry(Operation.FIND_DUPLICATES, new FindDuplicatesAction(documents, mapper)),
 		    Map.entry(Operation.GET_DOCUMENT_STATUS, new GetDocumentStatusAction(documents, mapper)),
 		    Map.entry(Operation.START_OCR, new StartOcrAction(documents, mapper)), Map.entry(Operation.EXTRACT_TEXT, new ExtractTextAction(texts, mapper)),
-		    Map.entry(Operation.EXTRACT_VALUES, new ExtractFieldsAction(analysis, mapper)),
-		    Map.entry(Operation.CLASSIFY, new ClassifyDocumentAction(analysis, mapper)),
-		    Map.entry(Operation.SUMMARIZE, new SummarizeDocumentAction(analysis, mapper)));
+		    Map.entry(Operation.EXTRACT_FIELDS, new ExtractFieldsAction(analysis, mapper)),
+		    Map.entry(Operation.CLASSIFY_DOCUMENT, new ClassifyDocumentAction(analysis, mapper)),
+		    Map.entry(Operation.SUMMARIZE_DOCUMENT, new SummarizeDocumentAction(analysis, mapper)));
 	}
 
 	private static Map<Operation, Action> reportActions(ReportService reports, ReportMapper reportMapper, DocumentMapper documentMapper) {
 		return Map.of(Operation.CREATE_REPORT, new CreateReportAction(reports, reportMapper, documentMapper), Operation.GET_REPORT_LIST,
-		    new ListReportsAction(reports, reportMapper), Operation.EXPORT, new ExportReportAction(reports, reportMapper), Operation.DELETE_REPORT,
+		    new ListReportsAction(reports, reportMapper), Operation.DOWNLOAD_REPORT, new ExportReportAction(reports, reportMapper), Operation.DELETE_REPORT,
 		    new DeleteReportAction(reports, reportMapper));
 	}
 

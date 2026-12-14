@@ -19,7 +19,7 @@ import org.coursework.processing.analysis.fields.ExtractedField;
 import tools.jackson.databind.JsonNode;
 
 public class DocumentMapper {
-	private static final int DEFAULT_MAX_SENTENCES = 8;
+	private static final int DEFAULT_MAX_SENTENCES = 10;
 
 	private final JsonSupport json;
 
@@ -53,7 +53,7 @@ public class DocumentMapper {
 	public int readMaxSentences(Request request) {
 		try {
 			JsonNode node = json.readObject(request).get("maxSentences");
-			return node != null ? node.asInt(DEFAULT_MAX_SENTENCES) : DEFAULT_MAX_SENTENCES;
+			return node != null ? Math.max(1, Math.min(50, node.asInt(DEFAULT_MAX_SENTENCES))) : DEFAULT_MAX_SENTENCES;
 		} catch (RuntimeException e) {
 			return DEFAULT_MAX_SENTENCES;
 		}

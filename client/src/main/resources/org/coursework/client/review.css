@@ -390,3 +390,23 @@
 .dialog-pane .button-bar { -fx-padding: 12px 0 0 0; }
 .login-card { -fx-padding: 32px; }
 .ocr-settings-dialog > .button-bar { -fx-padding: 0; }
+
+.document-results { -fx-pref-width: 504px; -fx-padding: 24px; }
+.document-results > .content { -fx-padding: 0; }
+.document-results > .button-bar { -fx-padding: 22px 0 0 0; }
+.document-results > .button-bar > .container { -fx-padding: 0; }
+.document-results .statistics-total {
+    -fx-background-color: -review-bg;
+    -fx-border-color: -review-border;
+    -fx-padding: 10px 14px;
+}
+.document-results .statistics-name { -fx-min-width: 135px; }
+.document-results .statistics-count { -fx-min-width: 40px; -fx-alignment: center-right; }
+.document-results .statistics-share { -fx-min-width: 54px; -fx-alignment: center-right; }
+.document-results .validation-list, .document-results .validation-list > .viewport {
+    -fx-background-color: -review-white;
+    -fx-padding: 0;
+    -fx-background-insets: 0;
+}
+.document-results .validation-message { -fx-padding: 2px 6px 2px 0; }
+.document-results .validation-success { -fx-text-fill: -review-success; }

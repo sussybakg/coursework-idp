@@ -60,7 +60,7 @@ class OcrJobServiceTest {
 		} catch (ReflectiveOperationException e) {
 			throw new RuntimeException(e);
 		}
-		return new Document(owner, "f.pdf", DocumentFormat.PDF, 10, "sha", "key-1", DocumentStatus.UPLOADED, Instant
+		return new Document(owner, "f.pdf", 10, "sha", "key-1", DocumentStatus.UPLOADED, Instant
 		    .parse("2026-01-01T00:00:00Z"), new DocumentTypeEntity("UNKNOWN", "—"));
 	}
 

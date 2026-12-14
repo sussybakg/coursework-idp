@@ -40,7 +40,7 @@ public final class RemoteReportApi implements ReportApi {
 
     @Override
     public DownloadResult exportReport(long reportId) {
-        Response response = connection.send(Operation.EXPORT, JsonObject.of(Map.of("id", reportId)));
+        Response response = connection.send(Operation.DOWNLOAD_REPORT, JsonObject.of(Map.of("id", reportId)));
         if (!response.success()) return DownloadResult.failure(response.message());
         byte[] content = response.payload();
         if (content == null || content.length == 0) return DownloadResult.failure("Сервер не передал файл отчёта");
@@ -55,7 +55,7 @@ public final class RemoteReportApi implements ReportApi {
         for (JsonNode node : tree) {
             String extension = node.path("extension").asString("").equals("txt") ? "txt" : "pdf";
             reports.add(new ReportInfo(node.path("id").asLong(), node.path("title").asString("Отчёт"),
-                    node.path("sourceStorageKey").asString(""), node.path("createdAt").asString(""),
+                    node.path("sourceFilename").asString(""), node.path("createdAt").asString(""),
                     node.path("status").asString("READY"), extension));
         }
         return reports;

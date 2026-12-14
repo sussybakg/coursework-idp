@@ -19,7 +19,7 @@ public class ReportMapper {
 	}
 
 	public ReportDTO toDto(Report report) {
-		return new ReportDTO(report.getId(), report.getTitle(), report.getSourceStorageKey(), report.getSizeBytes(), report.getCreatedAt().toString());
+		return new ReportDTO(report.getId(), report.getTitle(), report.getSourceFilename(), report.getSizeBytes(), report.getCreatedAt().toString());
 	}
 
 	public String reportToJson(ReportDTO report) {

@@ -31,10 +31,9 @@ public class OcrSettingsAction implements Action {
 	}
 
 	private static OcrSettings readSettings(JsonNode body) {
-		return new OcrSettings(decimal(body, "dropScore", "DROP_SCORE"), decimal(body, "detThresh", "DET_THRESH"),
-		    decimal(body, "boxThresh", "BOX_THRESH"), integer(body, "detMaxSide", "DET_MAX_SIDE"),
-		    decimal(body, "unclipRatio", "UNCLIP_RATIO"), decimal(body, "minSize", "MIN_SIZE"),
-		    integer(body, "maxCandidates", "MAX_CANDIDATES"));
+		return new OcrSettings(decimal(body, "dropScore", "DROP_SCORE"), decimal(body, "detThresh", "DET_THRESH"), decimal(body, "boxThresh",
+		    "BOX_THRESH"), integer(body, "detMaxSide", "DET_MAX_SIDE"), decimal(body, "unclipRatio",
+		        "UNCLIP_RATIO"), decimal(body, "minSize", "MIN_SIZE"), integer(body, "maxCandidates", "MAX_CANDIDATES"));
 	}
 
 	private static double decimal(JsonNode body, String key, String name) {
@@ -53,6 +52,6 @@ public class OcrSettingsAction implements Action {
 
 	@Override
 	public Permission getPermission() {
-		return Permission.ROLE_MANAGE;
+		return Permission.OCR_SETTINGS_MANAGE;
 	}
 }
