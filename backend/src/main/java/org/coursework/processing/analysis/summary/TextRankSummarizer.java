@@ -216,6 +216,8 @@ public class TextRankSummarizer implements Summarizer {
 			if (!values.isEmpty()) {
 				String label = switch (type) {
 					case INN_UNVERIFIED -> "ИНН (контрольная цифра не совпадает)";
+					case UNP -> "УНП";
+					case UNP_UNVERIFIED -> "УНП (контрольная цифра не совпадает)";
 					case KPP -> "КПП";
 					default -> type.name();
 				};

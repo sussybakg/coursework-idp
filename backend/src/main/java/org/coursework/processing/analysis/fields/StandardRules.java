@@ -23,7 +23,7 @@ public final class StandardRules {
 
 	public static List<FieldRule> all() {
 		return List.of(date(), rangeStartDate(), verbalDate(), amount(), inn(FieldType.INN, true), documentNumber(), kpp(),
-		    inn(FieldType.INN_UNVERIFIED, false));
+		    inn(FieldType.INN_UNVERIFIED, false), unp(FieldType.UNP, true), unp(FieldType.UNP_UNVERIFIED, false));
 	}
 
 	private static FieldRule date() {
@@ -64,6 +64,13 @@ public final class StandardRules {
 
 	private static FieldRule inn(FieldType type, boolean verified) {
 		return new FieldRule(type, INN, m -> InnChecker.isValid(m.group(1)) == verified ? m.group(1) : null);
+	}
+
+	private static FieldRule unp(FieldType type, boolean verified) {
+		return new FieldRule(type, UnpChecker.CANDIDATE, m -> {
+			String value = m.group(1);
+			return value.matches("[0-9]{9}") && UnpChecker.isValid(value) == verified ? value : null;
+		});
 	}
 
 	private static FieldRule kpp() {

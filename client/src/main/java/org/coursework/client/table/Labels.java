@@ -32,6 +32,8 @@ public final class Labels {
             Map.entry("AMOUNT", "Сумма"),
             Map.entry("INN", "ИНН"),
             Map.entry("INN_UNVERIFIED", "ИНН (проверьте)"),
+            Map.entry("UNP", "УНП"),
+            Map.entry("UNP_UNVERIFIED", "УНП (проверьте)"),
             Map.entry("KPP", "КПП"),
             Map.entry("DOC_NUMBER", "Номер документа"),
             Map.entry("CONTRACT", "Договор"),

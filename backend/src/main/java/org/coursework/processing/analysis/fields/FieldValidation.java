@@ -30,6 +30,12 @@ public final class FieldValidation {
 				issues.add("КПП " + value + ". Неверный формат");
 			}
 		}
+		var unp = UnpChecker.CANDIDATE.matcher(text);
+		while (unp.find() && issues.size() < 100) {
+			String value = unp.group(1);
+			if (!UnpChecker.isValid(value))
+				issues.add("УНП " + value + ". Проверьте длину и контрольную цифру");
+		}
 		var dates = DATE.matcher(text);
 		while (dates.find() && issues.size() < 100) {
 			try {
@@ -43,6 +49,8 @@ public final class FieldValidation {
 				break;
 			if (field.type() == FieldType.INN_UNVERIFIED && issues.stream().noneMatch(s -> s.contains(field.value())))
 				issues.add("ИНН " + field.value() + ". Неверная контрольная цифра");
+			if (field.type() == FieldType.UNP_UNVERIFIED && issues.stream().noneMatch(s -> s.startsWith("УНП " + field.value() + ".")))
+				issues.add("УНП " + field.value() + ". Неверная контрольная цифра");
 			if (field.type() == FieldType.AMOUNT && new java.math.BigDecimal(field.value()).signum() == 0)
 				issues.add("Нулевая сумма. Сверьте с оригиналом");
 		}

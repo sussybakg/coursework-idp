@@ -122,6 +122,8 @@ public class ReportService {
 			case DATE -> "Дата";
 			case INN -> "ИНН";
 			case INN_UNVERIFIED -> "ИНН (контрольная цифра не совпадает)";
+			case UNP -> "УНП";
+			case UNP_UNVERIFIED -> "УНП (контрольная цифра не совпадает)";
 			case KPP -> "КПП";
 			case AMOUNT -> "Сумма";
 			case DOC_NUMBER -> "Номер документа";

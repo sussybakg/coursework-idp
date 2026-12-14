@@ -90,6 +90,26 @@ class RegexFieldExtractorTest {
 	}
 
 	@Test
+	void extractsUnpWithValidControlDigit() {
+		assertEquals(List.of("200988541"), values("унп: 200988541", FieldType.UNP));
+		assertTrue(values("УНП 200988541", FieldType.INN).isEmpty());
+	}
+
+	@Test
+	void marksUnpWithWrongControlDigit() {
+		assertEquals(List.of("200988542"), values("УНП № 200988542", FieldType.UNP_UNVERIFIED));
+		assertTrue(values("УНП 200988542", FieldType.UNP).isEmpty());
+	}
+
+	@Test
+	void doesNotExtractPrefixOfLongOrMalformedUnp() {
+		for (String text : List.of("УНП 2009885410", "УНП 200988541A", "УНПФ 200988541")) {
+			assertTrue(values(text, FieldType.UNP).isEmpty());
+			assertTrue(values(text, FieldType.UNP_UNVERIFIED).isEmpty());
+		}
+	}
+
+	@Test
 	void documentNumber() {
 		assertEquals(List.of("25/А-3"), values("Договор № 25/А-3 от", FieldType.DOC_NUMBER));
 	}
