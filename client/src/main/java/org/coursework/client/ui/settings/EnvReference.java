@@ -13,6 +13,7 @@ final class EnvReference {
             new Variable("DB_URL", "Локальный PostgreSQL", "Сервер: явный JDBC-адрес PostgreSQL"),
             new Variable("DB_NAME", "coursework_idp", "Имя базы PostgreSQL"),
             new Variable("DB_PORT", "5432", "Порт PostgreSQL для запуска сервера вне Docker"),
+            new Variable("DB_PUBLISH_PORT", "15432", "Порт PostgreSQL, публикуемый Docker Compose"),
             new Variable("DB_USERNAME", "idp_server в Compose", "Сервер: логин PostgreSQL, обязателен вне Compose"),
             new Variable("DB_PASSWORD", "Обязательно", "Сервер: пароль PostgreSQL"),
             new Variable("DEFAULT_USERNAME", "admin в Compose", "Логин первого администратора, обязателен вне Compose"),
