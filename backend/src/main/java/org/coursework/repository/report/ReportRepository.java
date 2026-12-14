@@ -10,6 +10,8 @@ public interface ReportRepository {
 
 	List<Report> findAll(long ownerId);
 
+	List<String> findAllStorageKeys();
+
 	Optional<Report> findById(long id, long ownerId);
 
 	Optional<String> delete(long id, long ownerId);

@@ -18,7 +18,7 @@ class RolePermissionRegistryTest {
 	void renamedPermissionsPreserveAccess() {
 		var defaults = RolePermissionRegistry.defaults();
 		for (Role role : Role.values()) {
-			assertTrue(defaults.get(role).contains(Permission.OCR_SETTINGS_MANAGE) == Set.of(Role.ADMIN, Role.SUPERVISOR, Role.SECURITY_ADMIN).contains(role));
+			assertTrue(defaults.get(role).contains(Permission.OCR_SETTINGS_MANAGE) == Set.of(Role.ADMIN, Role.SUPERVISOR).contains(role));
 			assertTrue(defaults.get(role).contains(Permission.REPORT_MANAGE) == Set.of(Role.ADMIN, Role.SUPERVISOR, Role.ANALYST).contains(role));
 			assertTrue(
 			    defaults.get(role).contains(Permission.DOCUMENT_ANALYSIS) == Set.of(Role.ADMIN, Role.SUPERVISOR, Role.ANALYST, Role.USER).contains(role));

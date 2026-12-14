@@ -1,25 +1,15 @@
 package org.coursework.service.document;
 
 import java.util.Map;
+import org.coursework.network.protocol.DocumentResults.*;
 import java.util.TreeMap;
 import java.util.List;
 import org.coursework.model.dto.document.DocumentDTO;
 import org.coursework.model.dto.user.Principal;
 import org.coursework.model.enums.document.DocumentStatus;
-import org.coursework.model.enums.document.TextSource;
 import org.coursework.processing.analysis.fields.FieldValidation;
-import org.coursework.processing.analysis.fields.ExtractedField;
-import org.coursework.processing.analysis.classification.Classification;
 
 public record DocumentWorkflow(DocumentService documents, DocumentTextService texts, DocumentAnalysisService analysis) {
-	public enum Preparation {
-		READY, WAIT
-	}
-	public record Statistics(int total, Map<String, Integer> byType, Map<String, Integer> byStatus) {
-	}
-	public record AnalysisResult(String text, Classification classification, List<ExtractedField> fields, String summary) {
-	}
-
 	public Preparation prepare(String key, Principal user, boolean requestOcr, boolean refresh) {
 		var document = documents.findByStorageKey(key, user);
 		boolean ocr = requestOcr || document.getFormat().isImage();
@@ -29,7 +19,7 @@ public record DocumentWorkflow(DocumentService documents, DocumentTextService te
 			var status = documents.getDocumentStatus(key, user);
 			if (status.status() == DocumentStatus.PROCESSING)
 				return Preparation.WAIT;
-			if (refresh || status.status() != DocumentStatus.PROCESSED || status.textSource() != TextSource.OCR) {
+			if (refresh || !status.ocrReady()) {
 				documents.startOcr(key, user);
 				return Preparation.WAIT;
 			}
@@ -44,7 +34,7 @@ public record DocumentWorkflow(DocumentService documents, DocumentTextService te
 		return new AnalysisResult(result.text().text(), result.classification(), result.fields(), result.summary());
 	}
 
-	public FieldValidation.Result validate(String key, Principal user, boolean ocr) {
+	public ValidationResult validate(String key, Principal user, boolean ocr) {
 		var text = texts.extractText(key, user, ocr);
 		return FieldValidation.check(text.text(), analysis.fieldsOf(key, text.text()));
 	}

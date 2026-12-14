@@ -33,7 +33,8 @@ public class DeleteUserAction implements Action {
 		if (context.principal().username().equals(username)) {
 			throw new SelfDeleteException("Не удалось удалить пользователя: удаление самого себя " + username);
 		}
-		Principal deletedUser = userService.deleteByUsername(username);
+		Principal deletedUser = context.principal().role() == org.coursework.model.enums.user.Role.ADMIN ? userService.deleteByUsername(username)
+		    : userService.deleteByUsername(username, context.principal().role());
 		log.info("Удален пользователь с username = {}", username);
 		return DispatchResult.withChange(request, "Успешно удален пользователь с username = " + username, null,
 		    new SessionChange.InvalidateUserSessions(deletedUser.id()));

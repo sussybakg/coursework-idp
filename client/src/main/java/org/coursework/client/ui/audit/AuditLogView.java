@@ -25,7 +25,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.coursework.client.audit.RemoteAuditApi;
-import org.coursework.client.audit.RemoteAuditApi.Entry;
+import org.coursework.model.dto.audit.AuditLogDTO;
 import org.coursework.client.ui.async.BackgroundExecutor;
 import org.coursework.client.ui.async.NetworkCall;
 import org.coursework.client.ui.common.Dialogs;
@@ -41,9 +41,9 @@ public final class AuditLogView {
 
     private final VBox root = new VBox(16);
     private final PageState state = new PageState();
-    private final ObservableList<Entry> entries = FXCollections.observableArrayList();
-    private final FilteredList<Entry> filtered = new FilteredList<>(entries);
-    private final TableView<Entry> table = new TableView<>(filtered);
+    private final ObservableList<AuditLogDTO> entries = FXCollections.observableArrayList();
+    private final FilteredList<AuditLogDTO> filtered = new FilteredList<>(entries);
+    private final TableView<AuditLogDTO> table = new TableView<>(filtered);
     private final Button refresh = button("Обновить", "secondary");
     private final StatusLabel feedback = new StatusLabel();
 
@@ -63,7 +63,7 @@ public final class AuditLogView {
                 column("Статус", 100, AuditLogView::status),
                 column("Сообщение", 260, entry -> cell(entry.message()))));
         table.setRowFactory(ignored -> {
-            TableRow<Entry> row = new TableRow<>();
+            TableRow<AuditLogDTO> row = new TableRow<>();
             row.setOnMouseClicked(event -> {
                 if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty()) {
                     showEntry(row.getItem());
@@ -73,7 +73,7 @@ public final class AuditLogView {
             return row;
         });
         table.setOnKeyPressed(event -> {
-            Entry selected = table.getSelectionModel().getSelectedItem();
+            AuditLogDTO selected = table.getSelectionModel().getSelectedItem();
             if (event.getCode() == KeyCode.ENTER && selected != null) {
                 showEntry(selected);
                 event.consume();
@@ -115,7 +115,7 @@ public final class AuditLogView {
     public Parent root() { return root; }
     public PageState state() { return state; }
 
-    private void showEntry(Entry entry) {
+    private void showEntry(AuditLogDTO entry) {
         GridPane properties = new GridPane();
         properties.getStyleClass().add("metadata");
         properties.addRow(0, label("Время", "meta"), detailValue(localTime(entry.createdAt())));
@@ -149,7 +149,7 @@ public final class AuditLogView {
         return label;
     }
 
-    private static Label status(Entry entry) {
+    private static Label status(AuditLogDTO entry) {
         return entry.success() ? statusLabel("Успех", "success") : statusLabel("Ошибка", "error");
     }
 

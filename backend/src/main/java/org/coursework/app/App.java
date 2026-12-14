@@ -140,8 +140,10 @@ public class App {
 
 		ReportRepository reportRepository = new HibernateReportRepository(sessionFactory);
 		ReportMapper reportMapper = new ReportMapper(json);
-		ReportService reportService = new ReportService(reportRepository, new LocalDocumentStorage(serverConfig
-		    .reportsDir()), analysisService, new ReportPdfRenderer(), reportMapper);
+		LocalDocumentStorage reportStorage = new LocalDocumentStorage(serverConfig.reportsDir());
+		if (serverConfig.storageDir().startsWith(serverConfig.reportsDir()) || serverConfig.reportsDir().startsWith(serverConfig.storageDir()))
+			throw new IllegalArgumentException("Хранилища документов и отчётов должны быть раздельными");
+		ReportService reportService = new ReportService(reportRepository, reportStorage, analysisService, new ReportPdfRenderer(), reportMapper);
 
 		Map<Operation, Action> actions = new EnumMap<>(Operation.class);
 		actions.putAll(userActions(userService, new UserMapper(json), permissions));
@@ -158,9 +160,12 @@ public class App {
 
 		OrphanDocumentGC collector = new OrphanDocumentGC(documentRepository, documentStorage, serverConfig.storageGracePeriod(), serverConfig
 		    .batchLimit(), GC_DRY_RUN);
+		OrphanDocumentGC reportCollector = new OrphanDocumentGC(reportRepository::findAllStorageKeys, reportStorage, serverConfig.storageGracePeriod(),
+		    serverConfig.batchLimit(), GC_DRY_RUN);
 		ScheduledExecutorService gcScheduler = startGc(collector, serverConfig.gcFrequency());
+		ScheduledExecutorService reportGcScheduler = startGc(reportCollector, serverConfig.gcFrequency());
 
-		List<AutoCloseable> resources = List.of(gcScheduler::shutdown, ocrJobService, paddleOcr);
+		List<AutoCloseable> resources = List.of(gcScheduler::shutdownNow, reportGcScheduler::shutdownNow, ocrJobService, paddleOcr);
 		return new Server(serverConfig.serverPort(), serverConfig.maxUsers(), serverConfig.soTimeout(), dispatcher, resources);
 	}
 

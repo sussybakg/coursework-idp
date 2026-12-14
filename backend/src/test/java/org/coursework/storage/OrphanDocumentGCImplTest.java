@@ -1,14 +1,12 @@
 package org.coursework.storage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 
-import org.coursework.exception.document.StorageException;
 import org.coursework.repository.document.DocumentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,14 +34,17 @@ class OrphanDocumentGCImplTest {
 	}
 
 	@Test
-	@DisplayName("пустая БД и файлы в хранилище — StorageException (защита)")
-	void emptyDbGuard() {
+	@DisplayName("пустая таблица — очистка старых файлов")
+	void emptyDbCleanup() {
 		storage.save(new byte[]{1});
 		when(repository.findAllStorageKeys()).thenReturn(List.of());
 
 		OrphanDocumentGC gc = new OrphanDocumentGC(repository, storage, Duration.ZERO, 100, false);
+		gc.collect();
 
-		assertThrows(StorageException.class, gc::collect);
+		try (var files = storage.listAll()) {
+			assertEquals(0, files.count());
+		}
 	}
 
 	@Test

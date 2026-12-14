@@ -16,6 +16,7 @@ public final class ReportsPresenter {
     private final ReportsView view;
     private final ReportApi api;
     private final NetworkCall call;
+    private Runnable onCreated = () -> {};
 
     public ReportsPresenter(ReportsView view, ReportApi api, BackgroundExecutor executor, Navigator navigator) {
         this.view = view;
@@ -28,10 +29,13 @@ public final class ReportsPresenter {
         refresh(null);
     }
 
+    public void onCreated(Runnable action) { onCreated = action; }
+
     public void createFor(DocumentInfo document, boolean ocr) {
         if (document == null) return;
         run(() -> api.createReport(document.storageKey(), ocr), result -> {
             view.clearSearch();
+            onCreated.run();
             refresh(reportId(result.data()));
         });
     }

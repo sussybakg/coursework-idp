@@ -31,7 +31,10 @@ public class RegisterAction implements Action {
 	public DispatchResult execute(Request request, RequestContext context) {
 		UserCredentials credentials = userMapper.readCredentials(request);
 		userValidator.validate(credentials);
-		User user = userService.save(credentials.username(), credentials.password(), userMapper.readRole(request, Role.USER));
+		Role role = userMapper.readRole(request, Role.USER);
+		if (!context.isAuthenticated() || (context.principal().role() != Role.ADMIN && role == Role.ADMIN))
+			throw new org.coursework.exception.access.NoPermissionException("Нельзя назначить роль администратора");
+		User user = userService.save(credentials.username(), credentials.password(), role);
 		log.info("Зарегистрирован пользователь с username = {}", user.getUsername());
 		return DispatchResult.success(request, "Регистрация прошла успешно", userMapper.idToJson(new IdDTO(user.getId())));
 	}

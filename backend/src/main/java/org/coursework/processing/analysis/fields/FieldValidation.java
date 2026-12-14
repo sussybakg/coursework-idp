@@ -16,10 +16,9 @@ public final class FieldValidation {
 	private FieldValidation() {
 	}
 
-	public record Result(int fieldCount, List<String> issues) {
-	}
 
-	public static Result check(String text, List<ExtractedField> fields) {
+
+	public static org.coursework.network.protocol.DocumentResults.ValidationResult check(String text, List<ExtractedField> fields) {
 		var issues = new ArrayList<String>();
 		var tax = TAX.matcher(text);
 		while (tax.find() && issues.size() < 100) {
@@ -49,6 +48,6 @@ public final class FieldValidation {
 		}
 		if (fields.isEmpty())
 			issues.add("Реквизиты не найдены. Проверьте текст документа.");
-		return new Result(fields.size(), List.copyOf(issues));
+		return new org.coursework.network.protocol.DocumentResults.ValidationResult(fields.size(), List.copyOf(issues));
 	}
 }

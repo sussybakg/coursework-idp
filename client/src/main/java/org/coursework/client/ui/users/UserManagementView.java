@@ -46,8 +46,12 @@ public class UserManagementView {
     private Runnable delete = () -> {};
     private Runnable refresh = () -> {};
     private boolean busy;
+    private final boolean canManageAdmins;
 
-    public UserManagementView() {
+    public UserManagementView() { this(true); }
+
+    public UserManagementView(boolean canManageAdmins) {
+        this.canManageAdmins = canManageAdmins;
         root.getStyleClass().add("page");
         table(table, "Пользователей пока нет.");
         table.getColumns().setAll(List.of(
@@ -83,6 +87,10 @@ public class UserManagementView {
         MenuItem resetItem = new MenuItem("Сбросить пароль");
         MenuItem deleteItem = new MenuItem("Удалить");
         deleteItem.getStyleClass().add("danger-menu-item");
+        boolean protectedAdmin = !canManageAdmins && "ADMIN".equals(user.role());
+        editItem.setDisable(protectedAdmin);
+        resetItem.setDisable(protectedAdmin);
+        deleteItem.setDisable(protectedAdmin);
         editItem.setOnAction(event -> rowAction(user, edit));
         resetItem.setOnAction(event -> rowAction(user, reset));
         deleteItem.setOnAction(event -> rowAction(user, delete));
@@ -186,9 +194,9 @@ public class UserManagementView {
         return user.active() ? statusLabel("В сети", "success") : statusLabel("Не в сети", "neutral");
     }
 
-    private static ComboBox<String> roleBox(String selectedCode) {
+    private ComboBox<String> roleBox(String selectedCode) {
         ComboBox<String> box = new ComboBox<>(FXCollections.observableArrayList(
-                UserRole.CODES.stream().map(UserRole::labelOf).toList()));
+                UserRole.CODES.stream().filter(code -> canManageAdmins || !"ADMIN".equals(code)).map(UserRole::labelOf).toList()));
         box.setValue(UserRole.labelOf(selectedCode));
         box.setMaxWidth(Double.MAX_VALUE);
         return box;

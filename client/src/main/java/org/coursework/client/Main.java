@@ -39,7 +39,6 @@ public class Main extends Application {
     @Override
     public void stop() {
         if (executor != null) executor.shutdown();
-        if (userApi != null) userApi.disconnect();
-        if (connection != null) connection.close();
+        if (connection != null) connection.abort();
     }
 }

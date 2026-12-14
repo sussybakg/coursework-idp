@@ -104,6 +104,17 @@ class UserActionsTest {
 	}
 
 	@Test
+	void securityAdminCannotAssignAdminRole() {
+		var securityAdmin = new Principal(3, "security", Role.SECURITY_ADMIN);
+		when(userMapper.readCredentials(any())).thenReturn(new UserCredentials("new", "pass"));
+		when(userMapper.readRole(any(), eq(Role.USER))).thenReturn(Role.ADMIN);
+		RegisterAction action = new RegisterAction(userService, userMapper, userValidator);
+		assertThrows(org.coursework.exception.access.NoPermissionException.class,
+		    () -> action.execute(REQUEST, new RequestContext(securityAdmin)));
+		org.mockito.Mockito.verifyNoInteractions(userService);
+	}
+
+	@Test
 	@DisplayName("UpdateUserAction: без авторизации — NotAuthorizedException")
 	void updateNotAuthorized() {
 		UpdateUserAction action = new UpdateUserAction(userService, userMapper, userValidator);

@@ -52,7 +52,10 @@ public class UpdateUserAction implements Action {
 		if (role != null && context.principal().username().equals(username) && role != context.principal().role()) {
 			throw new ValidationException("Нельзя изменить собственную роль");
 		}
-		UserDTO updated = userService.update(username, newUsername, role, password);
+		if (context.principal().role() != Role.ADMIN && role == Role.ADMIN)
+			throw new org.coursework.exception.access.NoPermissionException("Нельзя назначить роль администратора");
+		UserDTO updated = context.principal().role() == Role.ADMIN ? userService.update(username, newUsername, role, password)
+		    : userService.update(username, newUsername, role, password, context.principal().role());
 		log.info("Изменён пользователь {}: роль = {}, пароль изменён = {}", username, role, password != null);
 		return DispatchResult.withChange(request, "Пользователь " + updated.username() + " изменён", null,
 		    new SessionChange.InvalidateUserSessions(updated.id()));

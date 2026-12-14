@@ -72,7 +72,7 @@ class DocumentWorkflowTest {
 	void aggregatesOnlyVisibleDocuments() {
 		var doc = new DocumentDTO("a", DocumentFormat.PDF, 10, "hash", "key", DocumentStatus.PROCESSED, "", "Счёт");
 		when(documents.findAll(owner)).thenReturn(List.of(doc, doc));
-		var stats = json.read(execute(Operation.GET_DOCUMENT_STATISTICS), DocumentWorkflow.Statistics.class);
+		var stats = json.read(execute(Operation.GET_DOCUMENT_STATISTICS), org.coursework.network.protocol.DocumentResults.Statistics.class);
 		assertEquals(2, stats.total());
 		assertEquals(Map.of("Счёт", 2), stats.byType());
 		assertEquals(Map.of("PROCESSED", 2), stats.byStatus());
@@ -85,7 +85,7 @@ class DocumentWorkflowTest {
 		var result = new DocumentAnalysis(mock(Document.class), new DocumentTextDTO("Счёт 1", TextSource.LAYER), List
 		    .of(new ExtractedField(FieldType.DOC_NUMBER, "1")), new Classification(DocumentType.INVOICE, .9), "Итог");
 		when(analysis.analyze("key", owner, false, 10)).thenReturn(result);
-		var dto = json.read(execute(Operation.ANALYZE_DOCUMENT), DocumentWorkflow.AnalysisResult.class);
+		var dto = json.read(execute(Operation.ANALYZE_DOCUMENT), org.coursework.network.protocol.DocumentResults.AnalysisResult.class);
 		assertEquals(result.fields(), dto.fields());
 		assertEquals("Счёт 1", dto.text());
 		assertEquals(result.classification(), dto.classification());
@@ -119,7 +119,7 @@ class DocumentWorkflowTest {
 		image(DocumentStatus.PROCESSED);
 		assertEquals("\"READY\"", execute(Operation.PREPARE_TEXT));
 		verify(documents, never()).startOcr(any(), any());
-		assertEquals(DocumentWorkflow.Preparation.WAIT, workflow.prepare("key", owner, false, true));
+		assertEquals(org.coursework.network.protocol.DocumentResults.Preparation.WAIT, workflow.prepare("key", owner, false, true));
 		verify(documents).startOcr("key", owner);
 	}
 }

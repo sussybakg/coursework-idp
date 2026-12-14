@@ -36,20 +36,22 @@ public class DocumentService {
 	}
 
 	public DocumentDTO upload(Principal principal, String originalFilename, String sha256, byte[] content) {
-		String storageKey = storage.save(content);
-		NewDocument data = new NewDocument(principal.id(), originalFilename, content.length, sha256, storageKey);
-		Document saved;
-		try {
-			saved = repository.upload(data);
-		} catch (RuntimeException e) {
+		synchronized (storage) {
+			String storageKey = storage.save(content);
+			NewDocument data = new NewDocument(principal.id(), originalFilename, content.length, sha256.strip().toLowerCase(java.util.Locale.ROOT), storageKey);
+			Document saved;
 			try {
-				storage.delete(storageKey);
-			} catch (StorageException cleanupFailure) {
-				e.addSuppressed(cleanupFailure);
+				saved = repository.upload(data);
+			} catch (RuntimeException e) {
+				try {
+					storage.delete(storageKey);
+				} catch (StorageException cleanupFailure) {
+					e.addSuppressed(cleanupFailure);
+				}
+				throw e;
 			}
-			throw e;
+			return mapper.toDto(saved);
 		}
-		return mapper.toDto(saved);
 	}
 
 	public void delete(String storageKey, Principal principal) {
@@ -64,12 +66,12 @@ public class DocumentService {
 	}
 
 	public List<DocumentDTO> findAll(Principal principal) {
-		List<Document> documents = isAdmin(principal) ? repository.findAll() : repository.findAll(principal.id());
+		List<Document> documents = canViewAll(principal) ? repository.findAll() : repository.findAll(principal.id());
 		return documents.stream().map(mapper::toDto).toList();
 	}
 
 	public List<DocumentDTO> findDuplicates(Principal principal) {
-		List<Document> documents = isAdmin(principal) ? repository.findDuplicates() : repository.findDuplicates(principal.id());
+		List<Document> documents = canViewAll(principal) ? repository.findDuplicates() : repository.findDuplicates(principal.id());
 		return documents.stream().map(mapper::toDto).toList();
 	}
 
@@ -86,7 +88,7 @@ public class DocumentService {
 	}
 
 	public DocumentStatusDTO getDocumentStatus(String storageKey, Principal principal) {
-		return (isAdmin(principal) ? repository.getDocumentStatus(storageKey) : repository.getDocumentStatus(storageKey, principal.id()))
+		return (canViewAll(principal) ? repository.getDocumentStatus(storageKey) : repository.getDocumentStatus(storageKey, principal.id()))
 		    .orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
 	}
 
@@ -98,7 +100,11 @@ public class DocumentService {
 	}
 
 	private boolean hasAccess(Document document, Principal principal) {
-		return isAdmin(principal) || principal.id() == document.getOwner().getId();
+		return canViewAll(principal) || principal.id() == document.getOwner().getId();
+	}
+
+	private boolean canViewAll(Principal principal) {
+		return isAdmin(principal) || principal.role() == Role.SUPERVISOR;
 	}
 
 	private boolean isAdmin(Principal principal) {

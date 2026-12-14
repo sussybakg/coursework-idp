@@ -38,6 +38,7 @@ public class Session implements Runnable, AutoCloseable {
 	public void run() {
 		try (ObjectInputStream input = new ObjectInputStream(clientSocket.getInputStream());
 		    ObjectOutputStream output = new ObjectOutputStream(clientSocket.getOutputStream())) {
+			input.setObjectInputFilter(org.coursework.network.protocol.ProtocolFilter.requests(org.coursework.config.ServerConfig.maxFileBytes()));
 			isRunning = true;
 			while (isRunning) {
 				try {
@@ -53,6 +54,10 @@ public class Session implements Runnable, AutoCloseable {
 						log.warn("Ошибка чтения запроса: запрос null");
 						writeObjectToStream(output, new Response(-1, false, "Невалидный запрос", null));
 					}
+				} catch (java.io.InvalidClassException e) {
+					log.warn("Входящий объект отклонён фильтром", e);
+					writeObjectToStream(output, new Response(-1, false, "Запрос отклонён: недопустимый тип или размер данных", null));
+					isRunning = false;
 				} catch (SocketTimeoutException e) {
 					log.warn("Превышено время ожидания {}", clientSocket.getRemoteSocketAddress());
 					try {

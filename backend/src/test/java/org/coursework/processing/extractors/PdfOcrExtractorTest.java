@@ -2,6 +2,7 @@ package org.coursework.processing.extractors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -44,7 +45,7 @@ class PdfOcrExtractorTest {
 			content = output.toByteArray();
 		}
 
-		new PdfOcrExtractor(ocr).extract(content);
+		assertThrows(org.coursework.exception.document.OcrException.class, () -> new PdfOcrExtractor(ocr).extract(content));
 
 		verify(ocr).recognize(any(Mat.class));
 	}
@@ -79,8 +80,8 @@ class PdfOcrExtractorTest {
 			content = output.toByteArray();
 		}
 
-		extractor.extract(content);
-		extractor.extract(content);
+		assertThrows(org.coursework.exception.document.OcrException.class, () -> extractor.extract(content));
+		assertThrows(org.coursework.exception.document.OcrException.class, () -> extractor.extract(content));
 
 		assertEquals(2, lookups.get());
 		assertEquals(2, initialPages.get());

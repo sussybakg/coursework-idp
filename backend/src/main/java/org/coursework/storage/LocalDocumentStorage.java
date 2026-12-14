@@ -29,7 +29,7 @@ public class LocalDocumentStorage implements DocumentStorage {
 	}
 
 	@Override
-	public String save(byte[] content) {
+	public synchronized String save(byte[] content) {
 		String key = UUID.randomUUID().toString();
 		Path target = pathOf(key);
 		Path tmp = null;
@@ -65,12 +65,16 @@ public class LocalDocumentStorage implements DocumentStorage {
 	}
 
 	@Override
-	public void delete(String key) {
+	public synchronized void delete(String key) {
 		Path target = pathOf(key);
 
 		try {
 			Files.delete(target);
-			deleteEmptyParentDirectories(target.getParent());
+			try {
+				deleteEmptyParentDirectories(target.getParent());
+			} catch (IOException ignored) {
+				// File is already deleted; empty directories can be left behind.
+			}
 		} catch (NoSuchFileException e) {
 			throw new StorageException("Файл не найден", e);
 		} catch (IOException e) {
@@ -82,7 +86,7 @@ public class LocalDocumentStorage implements DocumentStorage {
 		try {
 			return Files.walk(root).filter(Files::isRegularFile).filter(p -> !p.getFileName().toString().endsWith(".tmp")).map(p -> {
 				String fileName = p.getFileName().toString();
-				if (!KEY.matcher(fileName).matches()) {
+				if (!KEY.matcher(fileName).matches() || !p.equals(pathOf(fileName)) || Files.isSymbolicLink(p)) {
 					return null;
 				}
 				try {

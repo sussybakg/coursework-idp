@@ -51,7 +51,11 @@ public final class SettingsView {
     private int invalidKeys;
     private boolean loaded;
 
-    public SettingsView(Path path) {
+    public SettingsView(Path path) { this(path, true); }
+
+    public SettingsView(Path path, boolean canManageOcr) {
+        ocrSettings.setVisible(canManageOcr);
+        ocrSettings.managedProperty().bind(ocrSettings.visibleProperty());
         file = new EnvFile(path.toAbsolutePath().normalize());
         root.getStyleClass().add("page");
         Button reference = button("Справочник переменных", "secondary");

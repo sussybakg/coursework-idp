@@ -25,13 +25,20 @@
         <maven.compiler.target>17</maven.compiler.target>
 
         <javafx.version>21.0.2</javafx.version>
-        <jackson.version>3.0.0-rc4</jackson.version>
-        <junit.version>5.10.2</junit.version>
-        <mockito.version>5.11.0</mockito.version>
+        <dotenv.version>3.2.0</dotenv.version>
+        <jackson.version>3.2.4</jackson.version>
+        <junit.version>5.12.2</junit.version>
+        <mockito.version>5.20.0</mockito.version>
+        <jacoco.version>0.8.11</jacoco.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>io.github.cdimascio</groupId>
+                <artifactId>dotenv-java</artifactId>
+                <version>${dotenv.version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.coursework</groupId>
                 <artifactId>protocol</artifactId>
@@ -103,12 +110,12 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
-                    <version>3.2.5</version>
+                    <version>3.5.4</version>
                 </plugin>
                 <plugin>
                     <groupId>org.jacoco</groupId>
                     <artifactId>jacoco-maven-plugin</artifactId>
-                    <version>0.8.11</version>
+                    <version>${jacoco.version}</version>
                 </plugin>
             </plugins>
         </pluginManagement>

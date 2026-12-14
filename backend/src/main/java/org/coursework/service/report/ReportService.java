@@ -56,19 +56,21 @@ public class ReportService {
 		ReportData data = buildData(analysis, principal);
 		byte[] pdf = renderer.render(data);
 
-		String reportKey = storage.save(pdf);
-		Report saved;
-		try {
-			saved = repository.save(new NewReport(principal.id(), analysis.document().getOriginalFilename(), reportKey, pdf.length));
-		} catch (RuntimeException e) {
+		synchronized (storage) {
+			String reportKey = storage.save(pdf);
+			Report saved;
 			try {
-				storage.delete(reportKey);
-			} catch (StorageException ex) {
-				e.addSuppressed(ex);
+				saved = repository.save(new NewReport(principal.id(), analysis.document().getOriginalFilename(), reportKey, pdf.length));
+			} catch (RuntimeException e) {
+				try {
+					storage.delete(reportKey);
+				} catch (StorageException ex) {
+					e.addSuppressed(ex);
+				}
+				throw e;
 			}
-			throw e;
+			return mapper.toDto(saved);
 		}
-		return mapper.toDto(saved);
 	}
 
 	public List<ReportDTO> findAll(Principal principal) {

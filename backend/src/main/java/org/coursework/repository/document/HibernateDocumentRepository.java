@@ -27,7 +27,7 @@ import org.hibernate.exception.ConstraintViolationException;
 
 public class HibernateDocumentRepository implements DocumentRepository {
 	private static final String STATUS_QUERY = """
-	    select new org.coursework.model.dto.document.DocumentStatusDTO(d.status, t.source)
+	    select d.status, t.source, case when d.status = :processed and t.source = :ocr then t.content else null end
 	    from Document d left join DocumentText t on t.document = d
 	    where d.storageKey = :storageKey
 	    """;
@@ -73,18 +73,18 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			sessionFactory.inTransaction(session -> {
 				Document document = lockByStorageKey(session, storageKey);
 				if (document == null) {
-					return;
+					throw new BadRequestException("Документ удалён");
 				}
 				String content = documentText == null ? "" : documentText;
+				if (textSource == TextSource.OCR && content.isBlank())
+					throw new BadRequestException("Текст не распознан");
 				DocumentText stored = findStoredText(session, document);
 				if (textSource == TextSource.LAYER) {
 					if (document.getStatus() == DocumentStatus.PROCESSING) {
-						if (refreshText)
-							throw new BadRequestException("Идёт распознавание, подождите");
-						return;
+						throw new BadRequestException("Идёт распознавание, подождите");
 					}
 					if (!refreshText && stored != null && stored.getSource() == TextSource.OCR)
-						return;
+						throw new BadRequestException("Текст документа изменился, повторите операцию");
 				}
 				if (stored == null) {
 					session.persist(new DocumentText(document, content, textSource));
@@ -93,7 +93,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
 				}
 				session.createMutationQuery("delete from ExtractedFieldEntity f where f.document = :document").setParameter("document", document)
 				    .executeUpdate();
-				session.createMutationQuery("update Document d set d.status = :status where d = :document").setParameter("status", DocumentStatus.PROCESSED)
+				session.createMutationQuery("update Document d set d.status = :status, d.docTypeEntity = :type where d = :document")
+				    .setParameter("status", DocumentStatus.PROCESSED).setParameter("type", findType(session, DocumentType.UNKNOWN))
 				    .setParameter("document", document).executeUpdate();
 			});
 		} catch (ServerException e) {
@@ -118,15 +119,15 @@ public class HibernateDocumentRepository implements DocumentRepository {
 	}
 
 	@Override
-	public Optional<List<ExtractedField>> findFields(String storageKey) {
+	public Optional<List<ExtractedField>> findFields(String storageKey, String basedOnText) {
 		if (storageKey == null) {
 			return Optional.empty();
 		}
 		try {
 			return sessionFactory.fromTransaction(session -> {
-				boolean extracted = session
-				    .createSelectionQuery("select t.fieldsExtracted from DocumentText t where t.document.storageKey = :storageKey", Boolean.class)
-				    .setParameter("storageKey", storageKey).uniqueResultOptional().orElse(false);
+				Document document = lockByStorageKey(session, storageKey);
+				DocumentText stored = requireCurrentText(session, document, basedOnText);
+				boolean extracted = stored.isFieldsExtracted();
 				if (!extracted) {
 					return Optional.<List<ExtractedField>>empty();
 				}
@@ -136,6 +137,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
 				    .setParameter("storageKey", storageKey).list().stream().map(f -> new ExtractedField(f.getFieldType(), f.getValue(), f.getLabel())).toList();
 				return Optional.of(fields);
 			});
+		} catch (ServerException e) {
+			throw e;
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения извлечённых полей", e);
 		}
@@ -146,13 +149,7 @@ public class HibernateDocumentRepository implements DocumentRepository {
 		try {
 			sessionFactory.inTransaction(session -> {
 				Document document = lockByStorageKey(session, storageKey);
-				if (document == null) {
-					return;
-				}
-				DocumentText stored = findStoredText(session, document);
-				if (stored == null || !stored.getContent().equals(basedOnText)) {
-					return;
-				}
+				DocumentText stored = requireCurrentText(session, document, basedOnText);
 				session.createMutationQuery("delete from ExtractedFieldEntity f where f.document = :document").setParameter("document", document)
 				    .executeUpdate();
 				int position = 0;
@@ -162,20 +159,36 @@ public class HibernateDocumentRepository implements DocumentRepository {
 				}
 				stored.markFieldsExtracted();
 			});
+		} catch (ServerException e) {
+			throw e;
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка сохранения извлечённых полей", e);
 		}
 	}
 
 	@Override
-	public void updateDocumentType(String storageKey, DocumentType docType) {
+	public void updateDocumentType(String storageKey, String basedOnText, DocumentType docType) {
 		try {
-			sessionFactory
-			    .inTransaction(session -> session.createMutationQuery("update Document d set d.docTypeEntity = :type where d.storageKey = :storageKey")
-			        .setParameter("type", findType(session, docType)).setParameter("storageKey", storageKey).executeUpdate());
+			sessionFactory.inTransaction(session -> {
+				Document document = lockByStorageKey(session, storageKey);
+				requireCurrentText(session, document, basedOnText);
+				session.createMutationQuery("update Document d set d.docTypeEntity = :type where d.storageKey = :storageKey")
+				    .setParameter("type", findType(session, docType)).setParameter("storageKey", storageKey).executeUpdate();
+			});
+		} catch (ServerException e) {
+			throw e;
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка сохранения типа документа", e);
 		}
+	}
+
+	private static DocumentText requireCurrentText(Session session, Document document, String basedOnText) {
+		if (document == null || document.getStatus() == DocumentStatus.PROCESSING)
+			throw new BadRequestException("Документ удалён или обрабатывается, повторите операцию");
+		DocumentText stored = findStoredText(session, document);
+		if (stored == null || !stored.getContent().equals(basedOnText))
+			throw new BadRequestException("Текст документа изменился, повторите анализ");
+		return stored;
 	}
 
 	private static Document lockByStorageKey(Session session, String storageKey) {
@@ -266,10 +279,10 @@ public class HibernateDocumentRepository implements DocumentRepository {
 		try {
 			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("""
 			    FROM Document d
-			    WHERE d.sha256 IN (
-			    	SELECT d2.sha256
+			    WHERE lower(d.sha256) IN (
+			        SELECT lower(d2.sha256)
 			    	FROM Document d2
-			    	GROUP BY d2.sha256
+			        GROUP BY lower(d2.sha256)
 			    	HAVING COUNT(d2) > 1
 			    )""", Document.class).list());
 		} catch (Exception e) {
@@ -283,11 +296,11 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			return sessionFactory.fromTransaction(session -> session.createSelectionQuery("""
 			    FROM Document d
 			    WHERE d.owner.id = :ownerId
-			    AND d.sha256 IN (
-			    	SELECT d2.sha256
+			    AND lower(d.sha256) IN (
+			        SELECT lower(d2.sha256)
 			    	FROM Document d2
 			    	WHERE d2.owner.id = :ownerId
-			    	GROUP BY d2.sha256
+			        GROUP BY lower(d2.sha256)
 			    	HAVING COUNT(d2) > 1
 			    )""", Document.class).setParameter("ownerId", ownerId).list());
 		} catch (Exception e) {
@@ -302,7 +315,8 @@ public class HibernateDocumentRepository implements DocumentRepository {
 		}
 		try {
 			return sessionFactory.fromTransaction(
-			    session -> session.createSelectionQuery(STATUS_QUERY, DocumentStatusDTO.class).setParameter("storageKey", storageKey).uniqueResultOptional());
+			    session -> session.createSelectionQuery(STATUS_QUERY, Object[].class).setParameter("storageKey", storageKey)
+			        .setParameter("processed", DocumentStatus.PROCESSED).setParameter("ocr", TextSource.OCR).uniqueResultOptional().map(HibernateDocumentRepository::statusResult));
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения статуса документа", e);
 		}
@@ -314,11 +328,20 @@ public class HibernateDocumentRepository implements DocumentRepository {
 			return Optional.empty();
 		}
 		try {
-			return sessionFactory.fromTransaction(session -> session.createSelectionQuery(STATUS_QUERY + " and d.owner.id = :ownerId", DocumentStatusDTO.class)
-			    .setParameter("storageKey", storageKey).setParameter("ownerId", ownerId).uniqueResultOptional());
+			return sessionFactory.fromTransaction(session -> session.createSelectionQuery(STATUS_QUERY + " and d.owner.id = :ownerId", Object[].class)
+			    .setParameter("storageKey", storageKey).setParameter("ownerId", ownerId).setParameter("processed", DocumentStatus.PROCESSED)
+			    .setParameter("ocr", TextSource.OCR).uniqueResultOptional().map(HibernateDocumentRepository::statusResult));
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка получения статуса документа", e);
 		}
+	}
+
+	private static DocumentStatusDTO statusResult(Object[] row) {
+		DocumentStatus status = (DocumentStatus) row[0];
+		TextSource source = (TextSource) row[1];
+		boolean ready = status == DocumentStatus.PROCESSED && source == TextSource.OCR
+		    && row[2] instanceof String text && !text.isBlank();
+		return new DocumentStatusDTO(status, source, ready);
 	}
 
 	@Override

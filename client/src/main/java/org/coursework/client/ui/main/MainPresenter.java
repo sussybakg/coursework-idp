@@ -20,6 +20,7 @@ public class MainPresenter {
     }
 
     private void logout() {
+        navigator.cancelSessionWork();
         call.run(userApi::logout, result -> {
             if (result.success()) navigator.showLogin("Вы вышли из аккаунта");
             else view.showError(result.message());

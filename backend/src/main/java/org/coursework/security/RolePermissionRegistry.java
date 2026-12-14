@@ -31,6 +31,6 @@ public class RolePermissionRegistry {
 		    Role.ANALYST,
 		    Set.of(Permission.DOCUMENT_CREATE, Permission.DOCUMENT_DELETE, Permission.DOCUMENT_READ, Permission.DOCUMENT_ANALYSIS, Permission.REPORT_MANAGE,
 		        Permission.LOGIN_LOGOUT_DISCONNECT),
-		    Role.SECURITY_ADMIN, Set.of(Permission.USER_MANAGE, Permission.OCR_SETTINGS_MANAGE, Permission.AUDIT_READ, Permission.LOGIN_LOGOUT_DISCONNECT));
+		    Role.SECURITY_ADMIN, Set.of(Permission.USER_MANAGE, Permission.AUDIT_READ, Permission.LOGIN_LOGOUT_DISCONNECT));
 	}
 }

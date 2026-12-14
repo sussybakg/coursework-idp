@@ -64,6 +64,8 @@ public class OcrJobService implements AutoCloseable {
 	private void run(String key, TextExtractor extractor) {
 		try {
 			String text = extractor.extract(storage.read(key)).replace("\u0000", "");
+			if (text.isBlank())
+				throw new org.coursework.exception.document.OcrException("Текст не распознан");
 			repository.updateDocumentText(key, text, TextSource.OCR);
 		} catch (Exception | OutOfMemoryError e) {
 			markFailed(key);

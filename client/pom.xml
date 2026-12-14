@@ -30,19 +30,13 @@
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-fxml</artifactId>
-        </dependency>
 		<dependency>
 		    <groupId>io.github.cdimascio</groupId>
 		    <artifactId>dotenv-java</artifactId>
-		    <version>3.0.0</version>
 		</dependency>
 		<dependency>
 		    <groupId>tools.jackson.core</groupId>
 		    <artifactId>jackson-databind</artifactId>
-		    <version>3.0.0-rc4</version>
 		</dependency>
 		<dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -53,24 +47,6 @@
             <groupId>org.mockito</groupId>
             <artifactId>mockito-junit-jupiter</artifactId>
             <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>jakarta.persistence</groupId>
-            <artifactId>jakarta.persistence-api</artifactId>
-            <version>4.0.0-M7</version>
-            <scope>compile</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <version>1.18.48</version>
-            <scope>compile</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.pdfbox</groupId>
-            <artifactId>pdfbox</artifactId>
-            <version>3.0.8</version>
-            <scope>compile</scope>
         </dependency>
     </dependencies>
 

@@ -16,7 +16,9 @@ public record ClientConfig(String host, int port, int connectTimeoutMs, int read
             """;
 
     public static Path envPath() {
-        return Path.of(".env").toAbsolutePath().normalize();
+        String override = System.getProperty("app.env.path");
+        if (override != null && !override.isBlank()) return Path.of(override).toAbsolutePath().normalize();
+        return Path.of(System.getProperty("user.home"), ".idp-client", ".env").toAbsolutePath().normalize();
     }
 
     public static ClientConfig load() {
@@ -25,6 +27,7 @@ public record ClientConfig(String host, int port, int connectTimeoutMs, int read
 
     static ClientConfig loadFrom(Path path) {
         try {
+            Files.createDirectories(path.toAbsolutePath().getParent());
             Files.writeString(path, DEFAULT_ENV, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         } catch (FileAlreadyExistsException e) {
             if (!Files.isRegularFile(path)) {

@@ -12,38 +12,40 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.coursework.client.table.Labels;
 import org.coursework.client.ui.common.Dialogs;
-import tools.jackson.databind.JsonNode;
+import org.coursework.network.protocol.DocumentResults.Statistics;
+import org.coursework.network.protocol.DocumentResults.ValidationResult;
+import java.util.Map;
 
 final class DocumentDialogs {
     private DocumentDialogs() {}
 
-    static void statistics(Node owner, JsonNode data) {
+    static void statistics(Node owner, Statistics data) {
         String title = "Статистика документов";
-        int total = data.path("total").asInt();
+        int total = data.total();
         var body = new VBox(20, label(title, "heading"));
         if (total == 0) {
             body.getChildren().add(label("Пока нет доступных документов.", "muted"));
         } else {
             body.getChildren().addAll(summary("Всего документов", total),
-                    section("По типам", data.path("byType"), total),
-                    section("По состояниям", data.path("byStatus"), total));
+                    section("По типам", data.byType(), total),
+                    section("По состояниям", data.byStatus(), total));
         }
         show(owner, title, body);
     }
 
-    static void validation(Node owner, String filename, JsonNode data) {
+    static void validation(Node owner, String filename, ValidationResult data) {
         String title = "Проверка реквизитов";
         var file = label(filename, "meta");
         file.setWrapText(true);
         var body = new VBox(20, new VBox(4, label(title, "heading"), file),
-                summary("Извлечено полей", data.path("fieldCount").asInt()));
-        var issues = data.path("issues");
+                summary("Извлечено полей", data.fieldCount()));
+        var issues = data.issues();
         if (issues.isEmpty()) {
             body.getChildren().add(label("Замечаний по результатам проверки нет", "validation-success"));
         } else {
             var rows = new VBox(12);
             for (var issue : issues) {
-                var message = label(issue.asString(), "validation-message");
+                var message = label(issue, "validation-message");
                 message.setWrapText(true);
                 message.setMinHeight(Label.USE_PREF_SIZE);
                 rows.getChildren().add(message);
@@ -80,10 +82,10 @@ final class DocumentDialogs {
         dialog.showAndWait();
     }
 
-    private static VBox section(String title, JsonNode counts, int total) {
+    private static VBox section(String title, Map<String, Integer> counts, int total) {
         var group = new VBox(10, label(title, "app-title"));
-        for (var entry : counts.properties()) {
-            int value = entry.getValue().asInt();
+        for (var entry : counts.entrySet()) {
+            int value = entry.getValue();
             double fraction = (double) value / total;
             var name = label(Labels.value(entry.getKey()), "statistics-name");
             name.setMaxWidth(Double.MAX_VALUE);

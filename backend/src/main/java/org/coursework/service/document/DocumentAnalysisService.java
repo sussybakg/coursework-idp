@@ -55,7 +55,7 @@ public class DocumentAnalysisService {
 	}
 
 	List<ExtractedField> fieldsOf(String storageKey, String text) {
-		return repository.findFields(storageKey).orElseGet(() -> {
+		return repository.findFields(storageKey, text).orElseGet(() -> {
 			List<ExtractedField> fields = fieldExtractor.extract(text);
 			repository.saveFields(storageKey, text, fields);
 			return fields;
@@ -64,7 +64,7 @@ public class DocumentAnalysisService {
 
 	private Classification classifyAndSave(String storageKey, String text, List<ExtractedField> fields) {
 		Classification classification = classifier.classify(text, fields);
-		repository.updateDocumentType(storageKey, classification.type());
+		repository.updateDocumentType(storageKey, text, classification.type());
 		return classification;
 	}
 }

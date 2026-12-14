@@ -9,7 +9,7 @@ import org.coursework.client.network.JsonObject;
 import org.coursework.client.user.OperationResult;
 import org.coursework.network.protocol.Operation;
 import org.coursework.network.protocol.Response;
-import tools.jackson.databind.JsonNode;
+import org.coursework.model.dto.report.ReportDTO;
 import tools.jackson.databind.ObjectMapper;
 
 public final class RemoteReportApi implements ReportApi {
@@ -48,15 +48,12 @@ public final class RemoteReportApi implements ReportApi {
     }
 
     private static List<ReportInfo> parseReports(String json) {
-        JsonNode tree = MAPPER.readTree(json);
-        if (!tree.isArray()) throw new IllegalArgumentException("Список отчётов имеет неверный формат.");
-
+        ReportDTO[] rows = MAPPER.readValue(json, ReportDTO[].class);
         List<ReportInfo> reports = new ArrayList<>();
-        for (JsonNode node : tree) {
-            String extension = node.path("extension").asString("").equals("txt") ? "txt" : "pdf";
-            reports.add(new ReportInfo(node.path("id").asLong(), node.path("title").asString("Отчёт"),
-                    node.path("sourceFilename").asString(""), node.path("createdAt").asString(""),
-                    node.path("status").asString("READY"), extension));
+        for (ReportDTO row : rows) {
+            reports.add(new ReportInfo(row.id(), row.title() == null ? "Отчёт" : row.title(),
+                    row.sourceFilename() == null ? "" : row.sourceFilename(),
+                    row.createdAt() == null ? "" : row.createdAt(), "READY", "pdf"));
         }
         return reports;
     }

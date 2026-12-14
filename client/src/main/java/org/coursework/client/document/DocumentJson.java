@@ -13,22 +13,11 @@ final class DocumentJson {
 
     static List<DocumentInfo> parseList(String json) {
         if (json == null || json.isBlank()) return List.of();
-        JsonNode root = read(json);
-        JsonNode array = root.isArray() ? root : firstArrayField(root);
-        if (array == null) throw new IllegalArgumentException("Неожиданный формат списка документов");
-
+        var dtos = MAPPER.readValue(json, org.coursework.model.dto.document.DocumentDTO[].class);
         List<DocumentInfo> result = new ArrayList<>();
-        for (JsonNode item : array) {
-            String key = text(item, "storageKey", "storage_key");
-            if (key.isEmpty()) continue;
-            result.add(new DocumentInfo(key,
-                    text(item, "originalFilename", "filename", "name"),
-                    text(item, "format"),
-                    item.path("sizeBytes").asLong(0),
-                    text(item, "sha256"), text(item, "status"), text(item, "uploadedAt"), text(item, "documentType")));
-        }
-        if (result.isEmpty() && array.size() > 0) {
-            throw new IllegalArgumentException("В списке документов нет поля storageKey: проверьте формат ответа сервера");
+        for (var item : dtos) {
+            result.add(new DocumentInfo(item.storageKey(), item.originalFilename(), item.format().name(), item.sizeBytes(),
+                    item.sha256(), item.status().name(), item.uploadedAt(), item.documentType()));
         }
         return result;
     }
@@ -48,13 +37,6 @@ final class DocumentJson {
         } catch (Exception e) {
             throw new IllegalArgumentException("Ответ сервера не является корректным JSON", e);
         }
-    }
-
-    private static JsonNode firstArrayField(JsonNode object) {
-        for (JsonNode value : object) {
-            if (value.isArray()) return value;
-        }
-        return null;
     }
 
     private static String text(JsonNode node, String... names) {

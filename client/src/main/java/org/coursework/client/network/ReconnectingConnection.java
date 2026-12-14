@@ -10,13 +10,13 @@ import org.coursework.network.protocol.Response;
 public class ReconnectingConnection implements Connection {
     private static final Set<Operation> SAFE_TO_REPEAT = EnumSet.of(
             Operation.GET_UPLOAD_LIMIT, Operation.GET_DOCUMENT_LIST, Operation.DOWNLOAD_DOCUMENT, Operation.FIND_DUPLICATES,
-            Operation.CLASSIFY_DOCUMENT, Operation.EXTRACT_TEXT, Operation.SUMMARIZE_DOCUMENT, Operation.EXTRACT_FIELDS,
-            Operation.GET_DOCUMENT_STATUS, Operation.GET_REPORT_LIST, Operation.GET_AUDIT_LOG,
+            Operation.GET_DOCUMENT_STATISTICS, Operation.GET_DOCUMENT_STATUS, Operation.GET_REPORT_LIST, Operation.GET_AUDIT_LOG,
             Operation.GET_USER_LIST, Operation.GET_OCR_SETTINGS);
 
     private final Connection delegate;
-    private String loginData;
-    private String loginPermissions;
+    private volatile String loginData;
+    private volatile boolean aborted;
+    private volatile String loginPermissions;
 
     public ReconnectingConnection(Connection delegate) {
         this.delegate = delegate;
@@ -24,19 +24,20 @@ public class ReconnectingConnection implements Connection {
 
     @Override
     public synchronized Response send(Operation operation, String data, byte[] payload) {
+        if (aborted) throw new ConnectionException("Соединение закрыто", null);
         try {
             Response response = delegate.send(operation, data, payload);
             remember(operation, data, response);
             return response;
         } catch (ConnectionException lost) {
-            if (operation == Operation.LOGIN || operation == Operation.LOGOUT || operation == Operation.DISCONNECT) {
+            if (aborted || Thread.currentThread().isInterrupted() || operation == Operation.LOGIN || operation == Operation.LOGOUT || operation == Operation.DISCONNECT) {
                 close();
                 throw lost;
             }
             if (loginData == null) throw lost;
             restoreSession(lost);
             if (!SAFE_TO_REPEAT.contains(operation)) {
-                throw new SessionRestoredException("Соединение было потеряно и восстановлено. Повторите операцию");
+                throw new SessionRestoredException(lost.getMessage() + ". Соединение восстановлено; проверьте результат перед повтором операции");
             }
             try {
                 return delegate.send(operation, data, payload);
@@ -66,6 +67,7 @@ public class ReconnectingConnection implements Connection {
     }
 
     private void remember(Operation operation, String data, Response response) {
+        if (aborted) return;
         if (operation == Operation.LOGIN && response.success()) {
             loginData = data;
             loginPermissions = response.data();
@@ -78,6 +80,14 @@ public class ReconnectingConnection implements Connection {
     @Override
     public boolean isConnected() {
         return delegate.isConnected();
+    }
+
+    @Override
+    public void abort() {
+        aborted = true;
+        loginData = null;
+        loginPermissions = null;
+        delegate.abort();
     }
 
     @Override

@@ -8,27 +8,22 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class RemoteWorkflowTest {
-    @Test void obeysServerLimitBeforeSendingFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    @Test void sendsFileWithoutClientLimit(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         var file = java.nio.file.Files.write(dir.resolve("sample.txt"), new byte[]{1,2,3});
         var connection = mock(Connection.class);
         var api = new RemoteDocumentApi(connection);
-        when(connection.send(Operation.GET_UPLOAD_LIMIT, null))
-                .thenReturn(new Response(1,true,"ok","{\"maxFileBytes\":2}"),
-                        new Response(2,true,"ok","{\"maxFileBytes\":3}"));
-        assertFalse(api.upload(file).success());
-        verify(connection, never()).send(eq(Operation.UPLOAD_DOCUMENT), anyString(), any());
         when(connection.send(eq(Operation.UPLOAD_DOCUMENT), anyString(), any(byte[].class)))
-                .thenReturn(new Response(3,true,"ok","{\"storageKey\":\"key\"}"));
-        assertTrue(api.upload(file).success());
-        verify(connection, times(2)).send(Operation.GET_UPLOAD_LIMIT, null);
+                .thenReturn(new Response(1,false,"Server limit",null));
+        assertFalse(api.upload(file).success());
         verify(connection).send(eq(Operation.UPLOAD_DOCUMENT), anyString(), any(byte[].class));
+        verifyNoMoreInteractions(connection);
     }
 
     @Test void sendsSingleAnalysisRequest() {
         var connection = mock(Connection.class);
         var api = new RemoteDocumentApi(connection);
         when(connection.send(eq(Operation.ANALYZE_DOCUMENT), anyString()))
-                .thenReturn(new Response(1, true, "ok", "{}"));
+                .thenReturn(new Response(1, true, "ok", "{\"text\":\"example\",\"classification\":{\"type\":\"UNKNOWN\",\"confidence\":0},\"fields\":[],\"summary\":\"example\"}"));
         assertTrue(api.analyze("key", false).success());
         verify(connection).send(eq(Operation.ANALYZE_DOCUMENT), contains("storageKey"));
         verifyNoMoreInteractions(connection);

@@ -45,6 +45,8 @@ public class PdfOcrExtractor extends AbstractOcrExtractor {
 		} catch (IOException e) {
 			throw new OcrException("Не удалось извлечь текст из документа", e);
 		}
+		if (text.toString().isBlank())
+			throw new OcrException("В PDF не найден текст");
 		return text.toString();
 	}
 

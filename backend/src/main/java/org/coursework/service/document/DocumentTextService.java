@@ -45,11 +45,11 @@ public class DocumentTextService {
 		}
 
 		Optional<DocumentTextDTO> stored = repository.findText(storageKey);
+		if (document.getStatus() == DocumentStatus.PROCESSING)
+			throw new BadRequestException("Идёт распознавание, подождите");
 
 		if (requiresOcr) {
-			if (document.getStatus() == DocumentStatus.PROCESSING)
-				throw new BadRequestException("Идёт распознавание, подождите");
-			if (stored.isEmpty() || stored.get().source() != TextSource.OCR || stored.get().text().isBlank())
+			if (document.getStatus() != DocumentStatus.PROCESSED || stored.isEmpty() || stored.get().source() != TextSource.OCR || stored.get().text().isBlank())
 				throw new BadRequestException("OCR ещё не выполнен: сначала запустите распознавание");
 			return stored.get();
 		}

@@ -101,6 +101,15 @@ class OcrJobServiceTest {
 	}
 
 	@Test
+	void emptyTextMarksDocumentFailed() {
+		when(storage.read("key-1")).thenReturn(new byte[]{1});
+		when(extractor.extract(any())).thenReturn("   ");
+		service.start(document());
+		verify(repository, timeout(2000)).updateStatus("key-1", DocumentStatus.FAILED);
+		verify(repository, org.mockito.Mockito.never()).updateDocumentText(org.mockito.ArgumentMatchers.eq("key-1"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(TextSource.OCR));
+	}
+
+	@Test
 	void outOfMemoryMarksDocumentFailed() {
 		when(storage.read("key-1")).thenReturn(new byte[]{1});
 		when(extractor.extract(any())).thenThrow(new OutOfMemoryError("Java heap space"));

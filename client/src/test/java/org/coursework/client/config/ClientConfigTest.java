@@ -28,8 +28,8 @@ class ClientConfigTest {
     }
 
     @Test
-    void resolvesEnvInWorkingDirectory() {
-        assertEquals(Path.of(".").toAbsolutePath().normalize().resolve(".env"), ClientConfig.envPath());
+    void resolvesEnvInSeparateUserDirectory() {
+        assertEquals(Path.of(System.getProperty("user.home"), ".idp-client", ".env").toAbsolutePath().normalize(), ClientConfig.envPath());
     }
 
     @Test

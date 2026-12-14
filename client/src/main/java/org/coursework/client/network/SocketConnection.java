@@ -22,7 +22,8 @@ public class SocketConnection implements Connection {
     private final int readTimeoutMs;
 
     private long lastRequestId = 0;
-    private Socket socket;
+    private volatile Socket socket;
+    private volatile boolean aborted;
     private ObjectOutputStream out;
     private ObjectInputStream in;
 
@@ -71,9 +72,11 @@ public class SocketConnection implements Connection {
     }
 
     private void ensureConnected() throws IOException {
+        if (aborted || Thread.currentThread().isInterrupted()) throw new IOException("Соединение закрыто");
         if (isConnected()) return;
         IOException last = null;
         for (int attempt = 1; attempt <= CONNECT_ATTEMPTS; attempt++) {
+            if (aborted || Thread.currentThread().isInterrupted()) throw new IOException("Соединение закрыто");
             try {
                 connectOnce();
                 return;
@@ -95,18 +98,28 @@ public class SocketConnection implements Connection {
 
     private void connectOnce() throws IOException {
         Socket s = new Socket();
+        socket = s;
         try {
+            if (aborted || Thread.currentThread().isInterrupted()) throw new IOException("Соединение закрыто");
             s.connect(new InetSocketAddress(host, port), connectTimeoutMs);
             s.setSoTimeout(readTimeoutMs);
 
             out = new ObjectOutputStream(s.getOutputStream());
             out.flush();
             in = new ObjectInputStream(s.getInputStream());
+            in.setObjectInputFilter(org.coursework.network.protocol.ProtocolFilter.responses());
             socket = s;
         } catch (IOException e) {
             try { s.close(); } catch (IOException ignored) { }
             throw e;
         }
+    }
+
+    @Override
+    public void abort() {
+        aborted = true;
+        Socket active = socket;
+        if (active != null) try { active.close(); } catch (IOException ignored) {}
     }
 
     private void closeQuietly() {

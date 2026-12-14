@@ -22,11 +22,11 @@ public interface DocumentRepository {
 
 	Optional<DocumentTextDTO> findText(String storageKey);
 
-	Optional<List<ExtractedField>> findFields(String storageKey);
+	Optional<List<ExtractedField>> findFields(String storageKey, String basedOnText);
 
 	void saveFields(String storageKey, String basedOnText, List<ExtractedField> fields);
 
-	void updateDocumentType(String storageKey, DocumentType documentType);
+	void updateDocumentType(String storageKey, String basedOnText, DocumentType documentType);
 
 	void updateStatus(String storageKey, DocumentStatus documentStatus);
 

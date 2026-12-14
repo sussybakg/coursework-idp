@@ -41,6 +41,11 @@ public class HibernateReportRepository implements ReportRepository {
 	}
 
 	@Override
+	public List<String> findAllStorageKeys() {
+		return sessionFactory.fromTransaction(session -> session.createSelectionQuery("select r.storageKey from Report r", String.class).list());
+	}
+
+	@Override
 	public List<Report> findAll(long ownerId) {
 		try {
 			return sessionFactory

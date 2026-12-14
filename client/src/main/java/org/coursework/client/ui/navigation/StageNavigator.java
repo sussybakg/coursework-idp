@@ -42,6 +42,7 @@ public class StageNavigator implements Navigator {
     private final RemoteOcrSettingsApi ocrSettingsApi;
     private final BackgroundExecutor executor;
     private final Scene scene;
+    private FxScheduler sessionScheduler;
 
     public StageNavigator(Stage stage, UserApi userApi, DocumentApi documentApi, ReportApi reportApi,
                           RemoteAuditApi auditApi,
@@ -62,7 +63,15 @@ public class StageNavigator implements Navigator {
     }
 
     @Override
+    public void cancelSessionWork() {
+        if (sessionScheduler != null) sessionScheduler.cancelAll();
+        executor.cancelPending();
+    }
+
+    @Override
     public void showLogin(String message) {
+        cancelSessionWork();
+        sessionScheduler = null;
         LoginView view = new LoginView();
         new LoginPresenter(view, userApi, executor, this);
         if (message != null) view.showInfo(message);
@@ -71,6 +80,9 @@ public class StageNavigator implements Navigator {
 
     @Override
     public void showMain(String username, Set<String> permissions) {
+        executor.cancelPending();
+        if (sessionScheduler != null) sessionScheduler.cancelAll();
+        sessionScheduler = new FxScheduler();
         Map<String, MainView.Page> pages = new LinkedHashMap<>();
         boolean canRead = permissions.contains("DOCUMENT_READ");
         DocumentsView documents = canRead ? new DocumentsView(permissions) : null;
@@ -82,7 +94,7 @@ public class StageNavigator implements Navigator {
         if (reports != null) pages.put("Отчёты", new MainView.Page(reports.root(), reports.state()));
 
         if (permissions.contains("USER_MANAGE")) {
-            UserManagementView users = new UserManagementView();
+            UserManagementView users = new UserManagementView(permissions.contains("DOCUMENT_READ"));
             new UserManagementPresenter(users, userApi, executor, this);
             pages.put("Пользователи", new MainView.Page(users.root(), users.state()));
         }
@@ -93,8 +105,8 @@ public class StageNavigator implements Navigator {
         }
 
         SettingsView settings = null;
-        if (permissions.contains("OCR_SETTINGS_MANAGE")) {
-            settings = new SettingsView(ClientConfig.envPath());
+        {
+            settings = new SettingsView(ClientConfig.envPath(), permissions.contains("OCR_SETTINGS_MANAGE"));
             SettingsView settingsView = settings;
             settings.onOcrSettings(() -> new OcrSettingsDialog(ocrSettingsApi, executor, this).show(settingsView.root()));
             pages.put("Настройки", new MainView.Page(settings.root(), settings.state()));
@@ -103,13 +115,14 @@ public class StageNavigator implements Navigator {
         new MainPresenter(main, userApi, executor, this);
         if (documents != null) {
             DocumentsPresenter documentsPresenter = new DocumentsPresenter(
-                    documents, documentApi, executor, new FxScheduler(), this, permissions,
+                    documents, documentApi, executor, sessionScheduler, this, permissions,
                     (document, ocr) -> {
                         if (reportsPresenter == null) return;
                         main.show("Отчёты");
                         reportsPresenter.createFor(document, ocr);
                     });
             if (reportsPresenter != null && permissions.contains("DOCUMENT_ANALYSIS")) {
+                reportsPresenter.onCreated(documentsPresenter::reloadMetadata);
                 reports.onCreate(document -> {
                     main.show("Документы");
                     documentsPresenter.createSelectedReport(document);

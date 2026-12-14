@@ -168,6 +168,26 @@ class DocumentServiceTest {
 	}
 
 	@Test
+	void supervisorCanReadOtherOwnersButCannotDeleteThem() {
+		Principal supervisor = new Principal(3, "supervisor", Role.SUPERVISOR);
+		Document doc = document(999, DocumentFormat.PDF);
+		when(repository.findByStorageKey("key-1")).thenReturn(Optional.of(doc));
+		when(repository.deleteByStorageKey("key-1", 3L)).thenReturn(false);
+		assertSame(doc, service.findByStorageKey("key-1", supervisor));
+		assertThrows(DocumentNotFoundException.class, () -> service.delete("key-1", supervisor));
+		verify(repository, never()).deleteByStorageKey("key-1");
+	}
+
+	@Test
+	void uploadCanonicalizesHash() {
+		byte[] content = {1};
+		when(storage.save(content)).thenReturn("key-1");
+		when(repository.upload(any())).thenReturn(document(1, DocumentFormat.PDF));
+		service.upload(ADMIN, "f.pdf", "ABCDEF", content);
+		verify(repository).upload(org.mockito.ArgumentMatchers.argThat(data -> data.sha256().equals("abcdef")));
+	}
+
+	@Test
 	@DisplayName("findByStorageKey: null principal — NotAuthorizedException")
 	void findByStorageKeyUnauthorized() {
 		when(repository.findByStorageKey("key-1")).thenReturn(Optional.of(document(2, DocumentFormat.PDF)));
