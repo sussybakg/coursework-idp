@@ -7,7 +7,9 @@ target/
 logs/
 uploads/
 reports/
-client/
+client/*
+!client/pom.xml
 clientdemo/
 *.md
 .env
+.env.*

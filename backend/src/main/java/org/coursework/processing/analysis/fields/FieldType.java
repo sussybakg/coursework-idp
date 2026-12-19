@@ -1,5 +1,0 @@
-package org.coursework.processing.analysis.fields;
-
-public enum FieldType {
-	DATE, INN, AMOUNT, DOC_NUMBER
-}

@@ -27,21 +27,40 @@ public class DocumentTextService {
 	}
 
 	public DocumentTextDTO extractText(String storageKey, Principal principal, boolean ocrRequired) {
-		Document document = documents.findByStorageKey(storageKey, principal);
-		Optional<DocumentTextDTO> stored = repository.findText(storageKey).filter(t -> !t.text().isBlank());
+		return extractText(storageKey, principal, ocrRequired, false);
+	}
 
-		if (ocrRequired) {
+	public DocumentTextDTO extractText(String storageKey, Principal principal, boolean ocrRequired, boolean refreshText) {
+		Document document = documents.findByStorageKey(storageKey, principal);
+		boolean requiresOcr = ocrRequired || document.getFormat().isImage();
+		if (refreshText) {
+			if (requiresOcr)
+				throw new BadRequestException("Для повторного OCR сначала запустите распознавание");
 			if (document.getStatus() == DocumentStatus.PROCESSING)
 				throw new BadRequestException("Идёт распознавание, подождите");
-			if (stored.isEmpty() || stored.get().source() != TextSource.OCR)
+
+			String text = extractLayer(document);
+			repository.updateDocumentText(storageKey, text, TextSource.LAYER, true);
+			return new DocumentTextDTO(text, TextSource.LAYER);
+		}
+
+		Optional<DocumentTextDTO> stored = repository.findText(storageKey);
+		if (document.getStatus() == DocumentStatus.PROCESSING)
+			throw new BadRequestException("Идёт распознавание, подождите");
+
+		if (requiresOcr) {
+			if (document.getStatus() != DocumentStatus.PROCESSED || stored.isEmpty() || stored.get().source() != TextSource.OCR || stored.get().text().isBlank())
 				throw new BadRequestException("OCR ещё не выполнен: сначала запустите распознавание");
 			return stored.get();
 		}
 		if (stored.isPresent())
 			return stored.get();
 
-		String text = extractors.forFormat(document.getFormat()).extract(storage.read(storageKey));
+		String text = extractLayer(document);
 		repository.updateDocumentText(storageKey, text, TextSource.LAYER);
 		return new DocumentTextDTO(text, TextSource.LAYER);
+	}
+	private String extractLayer(Document document) {
+		return extractors.forFormat(document.getFormat()).extract(storage.read(document.getStorageKey()));
 	}
 }

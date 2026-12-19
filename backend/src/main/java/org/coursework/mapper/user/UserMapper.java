@@ -48,6 +48,11 @@ public class UserMapper {
 		return json.optionalString(json.readObject(request), "password");
 	}
 
+	public static UserDTO toDto(org.coursework.model.entity.user.User user) {
+		return new UserDTO(user.getId(), user.getUsername(), user.getRole().name(), null,
+		    user.getLastLogin() == null ? null : user.getLastLogin().toString());
+	}
+
 	public String usersToJson(List<UserDTO> users) {
 		return json.write(users);
 	}

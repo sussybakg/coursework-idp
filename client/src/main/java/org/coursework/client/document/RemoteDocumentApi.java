@@ -2,11 +2,18 @@ package org.coursework.client.document;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import org.coursework.client.network.ApiResult;
+import org.coursework.network.protocol.DocumentResults.*;
+import org.coursework.processing.analysis.classification.Classification;
+import org.coursework.processing.analysis.fields.ExtractedField;
+import org.coursework.model.dto.document.DocumentDTO;
+
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
 import org.coursework.client.network.Connection;
+import org.coursework.client.network.DownloadResult;
 import org.coursework.client.network.JsonObject;
 import org.coursework.client.user.OperationResult;
 import org.coursework.network.protocol.Operation;
@@ -14,11 +21,9 @@ import org.coursework.network.protocol.Response;
 
 public class RemoteDocumentApi implements DocumentApi {
     private final Connection connection;
-    private final long maxFileBytes;
 
-    public RemoteDocumentApi(Connection connection, long maxFileBytes) {
+    public RemoteDocumentApi(Connection connection) {
         this.connection = connection;
-        this.maxFileBytes = maxFileBytes;
     }
 
     @Override
@@ -26,9 +31,6 @@ public class RemoteDocumentApi implements DocumentApi {
         try {
             long size = Files.size(file);
             if (size == 0) return new OperationResult(false, "Файл пустой", null);
-            if (size > maxFileBytes) {
-                return new OperationResult(false, "Файл больше допустимого размера (" + maxFileBytes / (1024 * 1024) + " МБ)", null);
-            }
             byte[] content = Files.readAllBytes(file);
             String metadata = JsonObject.of(Map.of(
                     "filename", file.getFileName().toString(),
@@ -67,33 +69,34 @@ public class RemoteDocumentApi implements DocumentApi {
     }
 
     @Override
-    public OperationResult classify(String storageKey, boolean ocr) {
-        return OperationResult.from(connection.send(Operation.CLASSIFY, analysis(storageKey, ocr)));
+    public ApiResult<Classification> classify(String storageKey, boolean ocr) {
+        return ApiResult.decode(connection.send(Operation.CLASSIFY_DOCUMENT, analysis(storageKey, ocr)), Classification.class);
     }
 
     @Override
-    public OperationResult extractValues(String storageKey, boolean ocr) {
-        return OperationResult.from(connection.send(Operation.EXTRACT_VALUES, analysis(storageKey, ocr)));
+    public ApiResult<ExtractedField[]> extractValues(String storageKey, boolean ocr) {
+        return ApiResult.decode(connection.send(Operation.EXTRACT_FIELDS, analysis(storageKey, ocr)), ExtractedField[].class);
     }
 
     @Override
-    public OperationResult extractText(String storageKey, boolean ocr) {
-        return OperationResult.from(connection.send(Operation.EXTRACT_TEXT, analysis(storageKey, ocr))).unwrap("text");
+    public OperationResult extractText(String storageKey, boolean ocr, boolean refreshText) {
+        String body = JsonObject.of(Map.of("storageKey", storageKey, "ocrRequired", ocr, "refreshText", refreshText));
+        return OperationResult.from(connection.send(Operation.EXTRACT_TEXT, body)).unwrap("text");
+    }
+
+    @Override
+    public OperationResult summarize(String storageKey, boolean ocr) {
+        return OperationResult.from(connection.send(Operation.SUMMARIZE_DOCUMENT, analysis(storageKey, ocr))).unwrap("summary");
     }
 
     @Override
     public OperationResult summarize(String storageKey, boolean ocr, int maxSentences) {
-        return OperationResult.from(connection.send(Operation.SUMMARIZE, summarizeBody(storageKey, ocr, maxSentences))).unwrap("summary");
+        return OperationResult.from(connection.send(Operation.SUMMARIZE_DOCUMENT, summarizeBody(storageKey, ocr, maxSentences))).unwrap("summary");
     }
 
     @Override
-    public OperationResult findDuplicates() {
-        return OperationResult.from(connection.send(Operation.FIND_DUPLICATES, ""));
-    }
-
-    @Override
-    public OperationResult startOcr(String storageKey) {
-        return OperationResult.from(connection.send(Operation.START_OCR, key(storageKey)));
+    public ApiResult<DocumentDTO[]> findDuplicates() {
+        return ApiResult.decode(connection.send(Operation.FIND_DUPLICATES, ""), DocumentDTO[].class);
     }
 
     @Override
@@ -107,30 +110,6 @@ public class RemoteDocumentApi implements DocumentApi {
         }
     }
 
-    @Override
-    public OperationResult createReport(String storageKey, boolean ocr) {
-        return OperationResult.from(connection.send(Operation.CREATE_REPORT, analysis(storageKey, ocr))).unwrap("id");
-    }
-
-    @Override
-    public OperationResult listReports() {
-        return OperationResult.from(connection.send(Operation.GET_REPORT_LIST, ""));
-    }
-
-    @Override
-    public OperationResult deleteReport(long reportId) {
-        return OperationResult.from(connection.send(Operation.DELETE_REPORT, JsonObject.of(Map.of("id", reportId))));
-    }
-
-    @Override
-    public DownloadResult exportReport(long reportId) {
-        Response response = connection.send(Operation.EXPORT, JsonObject.of(Map.of("id", reportId)));
-        if (!response.success()) return DownloadResult.failure(response.message());
-        byte[] content = response.payload();
-        if (content == null || content.length == 0) return DownloadResult.failure("Сервер не передал файл отчёта");
-        return new DownloadResult(true, response.message(), response.data(), content);
-    }
-
     private static String key(String storageKey) {
         return JsonObject.of(Map.of("storageKey", storageKey));
     }
@@ -141,5 +120,26 @@ public class RemoteDocumentApi implements DocumentApi {
 
     private static String summarizeBody(String storageKey, boolean ocr, int maxSentences) {
         return JsonObject.of(Map.of("storageKey", storageKey, "ocrRequired", ocr, "maxSentences", maxSentences));
+    }
+
+    @Override
+    public ApiResult<Preparation> prepare(String key, boolean ocr, boolean refresh) {
+        String body = JsonObject.of(Map.of("storageKey", key, "ocrRequired", ocr, "refreshText", refresh));
+        return ApiResult.decode(connection.send(Operation.PREPARE_TEXT, body), Preparation.class);
+    }
+
+    @Override
+    public ApiResult<AnalysisResult> analyze(String key, boolean ocr) {
+        return ApiResult.decode(connection.send(Operation.ANALYZE_DOCUMENT, analysis(key, ocr)), AnalysisResult.class);
+    }
+
+    @Override
+    public ApiResult<ValidationResult> validate(String key, boolean ocr) {
+        return ApiResult.decode(connection.send(Operation.VALIDATE_FIELDS, analysis(key, ocr)), ValidationResult.class);
+    }
+
+    @Override
+    public ApiResult<Statistics> statistics() {
+        return ApiResult.decode(connection.send(Operation.GET_DOCUMENT_STATISTICS, ""), Statistics.class);
     }
 }

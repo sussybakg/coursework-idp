@@ -20,8 +20,8 @@ import org.coursework.service.audit.AuditService;
 
 public class RequestDispatcher {
 	private static final String GUEST_NAME = "гость";
-	private static final Set<Operation> SILENT = EnumSet.of(Operation.GET_DOCUMENT_STATUS, Operation.GET_DOCUMENT_LIST, Operation.GET_REPORT_LIST,
-	    Operation.GET_AUDIT_LOG, Operation.DISCONNECT);
+	private static final Set<Operation> SILENT = EnumSet.of(Operation.GET_UPLOAD_LIMIT, Operation.GET_DOCUMENT_STATUS, Operation.GET_DOCUMENT_LIST,
+	    Operation.GET_REPORT_LIST, Operation.GET_AUDIT_LOG, Operation.GET_OCR_SETTINGS, Operation.DISCONNECT);
 
 	private final Map<Operation, Action> actions;
 	private final RolePermissionRegistry rolePermissionRegistry;
@@ -75,7 +75,7 @@ public class RequestDispatcher {
 		}
 		Role clientRole = context.isAuthenticated() ? context.principal().role() : Role.GUEST;
 		Set<Permission> permissions = rolePermissionRegistry.getPermissions(clientRole);
-		if (!permissions.contains(required)) {
+		if (!permissions.contains(required) || (!context.isAuthenticated() && required != Permission.LOGIN_LOGOUT_DISCONNECT)) {
 			return translator.translate(request, "Недостаточно прав для выполнения операции");
 		}
 		try {

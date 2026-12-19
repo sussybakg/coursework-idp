@@ -22,8 +22,7 @@ class DocumentMapperTest {
 		var owner = new org.coursework.model.entity.user.User("alice", "hash", new org.coursework.model.entity.user.RoleEntity("USER", "User", java.util.Set
 		    .of()));
 		var type = new DocumentTypeEntity("CONTRACT", "Договор");
-		return new Document(owner, "contract.pdf", DocumentFormat.PDF, 1024, "abc123", "key-1", DocumentStatus.UPLOADED, Instant
-		    .parse("2026-01-15T10:00:00Z"), type);
+		return new Document(owner, "contract.pdf", 1024, "abc123", "key-1", DocumentStatus.UPLOADED, Instant.parse("2026-01-15T10:00:00Z"), type);
 	}
 
 	@Test

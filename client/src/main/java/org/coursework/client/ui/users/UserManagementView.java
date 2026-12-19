@@ -46,15 +46,19 @@ public class UserManagementView {
     private Runnable delete = () -> {};
     private Runnable refresh = () -> {};
     private boolean busy;
+    private final boolean canManageAdmins;
 
-    public UserManagementView() {
+    public UserManagementView() { this(true); }
+
+    public UserManagementView(boolean canManageAdmins) {
+        this.canManageAdmins = canManageAdmins;
         root.getStyleClass().add("page");
         table(table, "Пользователей пока нет.");
         table.getColumns().setAll(List.of(
-                column("Пользователь", 280, user -> row(avatar(user.username()), new Label(user.username()))),
+                column("Пользователь", 280, user -> label(user.username(), "username")),
                 column("Роль", 290, user -> new Label(user.roleLabel())),
                 column("Статус", 150, UserManagementView::status),
-                column("Последний вход", 220, user -> label(lastLogin(user.lastLogin()), "mono"))));
+                column("Последний вход", 220, user -> label(lastLogin(user.lastLogin())))));
         VBox.setVgrow(table, Priority.ALWAYS);
         table.setRowFactory(ignored -> new TableRow<>() {
             @Override
@@ -83,6 +87,10 @@ public class UserManagementView {
         MenuItem resetItem = new MenuItem("Сбросить пароль");
         MenuItem deleteItem = new MenuItem("Удалить");
         deleteItem.getStyleClass().add("danger-menu-item");
+        boolean protectedAdmin = !canManageAdmins && "ADMIN".equals(user.role());
+        editItem.setDisable(protectedAdmin);
+        resetItem.setDisable(protectedAdmin);
+        deleteItem.setDisable(protectedAdmin);
         editItem.setOnAction(event -> rowAction(user, edit));
         resetItem.setOnAction(event -> rowAction(user, reset));
         deleteItem.setOnAction(event -> rowAction(user, delete));
@@ -119,7 +127,7 @@ public class UserManagementView {
     private void updateSummary() {
         long count = users.stream().filter(user -> Boolean.TRUE.equals(user.active())).count();
         boolean unknown = users.stream().anyMatch(user -> user.active() == null);
-        state.summary("Пользователей: " + users.size() + " · Активных: " + (unknown ? "—" : count));
+        state.summary("Пользователей: " + users.size() + ", Активных: " + (unknown ? "-" : count));
     }
 
     public void setBusy(boolean busy) {
@@ -182,20 +190,20 @@ public class UserManagementView {
     }
 
     private static Label status(UserInfo user) {
-        if (user.active() == null) return badge("—", "neutral");
-        return user.active() ? badge("В сети", "success") : badge("Не в сети", "neutral");
+        if (user.active() == null) return statusLabel("-", "neutral");
+        return user.active() ? statusLabel("В сети", "success") : statusLabel("Не в сети", "neutral");
     }
 
-    private static ComboBox<String> roleBox(String selectedCode) {
+    private ComboBox<String> roleBox(String selectedCode) {
         ComboBox<String> box = new ComboBox<>(FXCollections.observableArrayList(
-                UserRole.CODES.stream().map(UserRole::labelOf).toList()));
+                UserRole.CODES.stream().filter(code -> canManageAdmins || !"ADMIN".equals(code)).map(UserRole::labelOf).toList()));
         box.setValue(UserRole.labelOf(selectedCode));
         box.setMaxWidth(Double.MAX_VALUE);
         return box;
     }
 
     private static String lastLogin(String value) {
-        if (value == null || value.isBlank()) return "—";
+        if (value == null || value.isBlank()) return "-";
         try {
             return java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
                     .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(value));

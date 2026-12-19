@@ -184,4 +184,13 @@ class RequestDispatcherTest {
 		assertEquals(9L, audit.getValue().userId());
 		assertEquals("alice", audit.getValue().username());
 	}
+
+	@Test
+	void anonymousSessionCannotUseAuthenticatedGuestPermissions() {
+		when(action.getPermission()).thenReturn(Permission.DOCUMENT_READ);
+		roleHas(Role.GUEST, Permission.DOCUMENT_READ);
+		var result = dispatcher.dispatch(request(Operation.GET_DOCUMENT_LIST), new RequestContext(null));
+		assertFalse(result.response().success());
+		assertEquals("Недостаточно прав для выполнения операции", result.response().message());
+	}
 }

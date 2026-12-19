@@ -9,6 +9,10 @@ public record DocumentInfo(String storageKey, String filename, String format, lo
         return "PDF".equalsIgnoreCase(format);
     }
 
+    public boolean isImage() {
+        return "JPG".equalsIgnoreCase(format) || "JPEG".equalsIgnoreCase(format) || "PNG".equalsIgnoreCase(format);
+    }
+
     public String sizeText() {
         if (sizeBytes <= 0) return "";
         if (sizeBytes < 1024) return sizeBytes + " Б";
@@ -21,6 +25,6 @@ public record DocumentInfo(String storageKey, String filename, String format, lo
         List<String> parts = new ArrayList<>();
         parts.add(filename.isEmpty() ? storageKey : filename);
         if (!format.isEmpty()) parts.add(format);
-        return String.join("  ·  ", parts);
+        return String.join(", ", parts);
     }
 }

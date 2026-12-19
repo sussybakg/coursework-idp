@@ -14,6 +14,16 @@ import org.junit.jupiter.api.Test;
 
 @DisplayName("Соответствие ролей и прав")
 class RolePermissionRegistryTest {
+	@Test
+	void renamedPermissionsPreserveAccess() {
+		var defaults = RolePermissionRegistry.defaults();
+		for (Role role : Role.values()) {
+			assertTrue(defaults.get(role).contains(Permission.OCR_SETTINGS_MANAGE) == Set.of(Role.ADMIN, Role.SUPERVISOR).contains(role));
+			assertTrue(defaults.get(role).contains(Permission.REPORT_MANAGE) == Set.of(Role.ADMIN, Role.SUPERVISOR, Role.ANALYST).contains(role));
+			assertTrue(
+			    defaults.get(role).contains(Permission.DOCUMENT_ANALYSIS) == Set.of(Role.ADMIN, Role.SUPERVISOR, Role.ANALYST, Role.USER).contains(role));
+		}
+	}
 
 	@Test
 	@DisplayName("defaults() содержит все роли")

@@ -11,12 +11,26 @@ public class MetadataValidator {
 	private static final HexFormat HEX = HexFormat.of();
 	private static final String SHA_256_HEX = "[a-fA-F0-9]{64}";
 
+	private final long maxBytes;
+
+	public MetadataValidator() {
+		this(org.coursework.config.ServerConfig.maxFileBytes());
+	}
+
+	public MetadataValidator(long maxBytes) {
+		this.maxBytes = maxBytes;
+	}
+
 	public void validate(DocumentMetadata metadata, byte[] content) {
 		if (metadata == null) {
 			throw new ValidationException("Отсутствуют метаданные документа");
 		}
 		if (content == null || content.length == 0) {
 			throw new ValidationException("Отсутствует содержимое документа");
+		}
+
+		if (content.length > maxBytes) {
+			throw new ValidationException("Размер файла превышает лимит сервера (" + maxBytes + " байт)");
 		}
 
 		if (metadata.filename() == null || metadata.filename().isBlank()) {

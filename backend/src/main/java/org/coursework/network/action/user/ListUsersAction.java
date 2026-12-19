@@ -22,8 +22,8 @@ public class ListUsersAction implements Action {
 
 	@Override
 	public DispatchResult execute(Request request, RequestContext context) {
-		return DispatchResult.success(request, "Список пользователей получен", userMapper.usersToJson(userService.findAll().stream()
-		    .map(user -> user.withActive(context.activeUserIds().contains(user.id()))).toList()));
+		return DispatchResult.success(request, "Список пользователей получен",
+		    userMapper.usersToJson(userService.findAll().stream().map(user -> user.withActive(context.activeUserIds().contains(user.id()))).toList()));
 	}
 
 	@Override

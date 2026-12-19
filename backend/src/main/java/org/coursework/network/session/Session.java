@@ -38,13 +38,15 @@ public class Session implements Runnable, AutoCloseable {
 	public void run() {
 		try (ObjectInputStream input = new ObjectInputStream(clientSocket.getInputStream());
 		    ObjectOutputStream output = new ObjectOutputStream(clientSocket.getOutputStream())) {
+			input.setObjectInputFilter(org.coursework.network.protocol.ProtocolFilter.requests(org.coursework.config.ServerConfig.maxFileBytes()));
 			isRunning = true;
 			while (isRunning) {
 				try {
 					Request request = (Request) input.readObject();
 					if (request != null) {
 						RequestContext context = request.operation() == Operation.GET_USER_LIST
-						    ? new RequestContext(currentUser, sessionListener.activeUserIds()) : RequestContext.from(currentUser);
+						    ? new RequestContext(currentUser, sessionListener.activeUserIds())
+						    : RequestContext.from(currentUser);
 						DispatchResult dispatchResult = requestDispatcher.dispatch(request, context);
 						applySessionChange(dispatchResult.sessionChange());
 						writeObjectToStream(output, dispatchResult.response());
@@ -52,6 +54,10 @@ public class Session implements Runnable, AutoCloseable {
 						log.warn("Ошибка чтения запроса: запрос null");
 						writeObjectToStream(output, new Response(-1, false, "Невалидный запрос", null));
 					}
+				} catch (java.io.InvalidClassException e) {
+					log.warn("Входящий объект отклонён фильтром", e);
+					writeObjectToStream(output, new Response(-1, false, "Запрос отклонён: недопустимый тип или размер данных", null));
+					isRunning = false;
 				} catch (SocketTimeoutException e) {
 					log.warn("Превышено время ожидания {}", clientSocket.getRemoteSocketAddress());
 					try {
@@ -97,12 +103,13 @@ public class Session implements Runnable, AutoCloseable {
 			currentUser = null;
 		} else if (change instanceof SessionChange.Close) {
 			isRunning = false;
-		} else if (change instanceof SessionChange.DeleteUser deleteUser) {
-			Principal deletedUser = deleteUser.principal();
-			if (currentUser != null && currentUser.id() == deletedUser.id()) {
+		} else if (change instanceof SessionChange.InvalidateUserSessions invalidate) {
+			Principal principal = currentUser;
+			if (principal != null && principal.id() == invalidate.userId()) {
 				currentUser = null;
+				isRunning = false;
 			}
-			sessionListener.onUserDelete(deletedUser);
+			sessionListener.invalidateUserSessions(invalidate.userId());
 		}
 	}
 

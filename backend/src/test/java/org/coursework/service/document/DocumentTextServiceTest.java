@@ -66,7 +66,7 @@ class DocumentTextServiceTest {
 		} catch (ReflectiveOperationException e) {
 			throw new RuntimeException(e);
 		}
-		return new Document(owner, "f." + format.name().toLowerCase(), format, 10, "sha", "key-1", status, Instant
+		return new Document(owner, "f." + format.name().toLowerCase(), 10, "sha", "key-1", status, Instant
 		    .parse("2026-01-01T00:00:00Z"), new DocumentTypeEntity("UNKNOWN", "—"));
 	}
 
@@ -132,4 +132,35 @@ class DocumentTextServiceTest {
 		assertEquals(TextSource.LAYER, result.source());
 		verify(repository).updateDocumentText("key-1", "hello", TextSource.LAYER);
 	}
+	@Test
+	void refreshLayerReplacesPreviouslyRecognizedText() {
+		when(documents.findByStorageKey("key-1", BOB)).thenReturn(document(DocumentStatus.PROCESSED, DocumentFormat.PDF));
+		when(extractors.forFormat(DocumentFormat.PDF)).thenReturn(extractor);
+		when(storage.read("key-1")).thenReturn(new byte[]{1});
+		when(extractor.extract(any())).thenReturn("fresh");
+
+		assertEquals(new DocumentTextDTO("fresh", TextSource.LAYER), service.extractText("key-1", BOB, false, true));
+		verify(repository, never()).findText("key-1");
+		verify(repository).updateDocumentText("key-1", "fresh", TextSource.LAYER, true);
+	}
+
+	@Test
+	void imageRequiresOcrEvenWithoutOcrFlag() {
+		when(documents.findByStorageKey("key-1", BOB)).thenReturn(document(DocumentStatus.UPLOADED, DocumentFormat.JPG));
+		when(repository.findText("key-1")).thenReturn(Optional.empty());
+
+		assertThrows(BadRequestException.class, () -> service.extractText("key-1", BOB, false));
+		verify(storage, never()).read(any());
+	}
+
+	@Test
+	void cachedImageTextIsAvailableForReportWithoutOcrFlag() {
+		when(documents.findByStorageKey("key-1", BOB)).thenReturn(document(DocumentStatus.PROCESSED, DocumentFormat.PNG));
+		var recognized = new DocumentTextDTO("Распознанный текст", TextSource.OCR);
+		when(repository.findText("key-1")).thenReturn(Optional.of(recognized));
+
+		assertEquals(recognized, service.extractText("key-1", BOB, false));
+		verify(storage, never()).read(any());
+	}
+
 }

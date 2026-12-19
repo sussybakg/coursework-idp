@@ -25,7 +25,7 @@ public class ExtractTextAction implements Action {
 	public DispatchResult execute(Request request, RequestContext context) {
 		String storageKey = mapper.readStorageKey(request);
 		boolean ocrRequired = mapper.readOcrRequired(request);
-		DocumentTextDTO text = service.extractText(storageKey, context.principal(), ocrRequired);
+		DocumentTextDTO text = service.extractText(storageKey, context.principal(), ocrRequired, mapper.readRefreshText(request));
 		log.info("Получен текст документа storageKey = {}", storageKey);
 		return DispatchResult.success(request, "Текст документа получен", mapper.textToJson(text));
 	}

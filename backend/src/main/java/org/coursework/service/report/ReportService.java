@@ -56,17 +56,20 @@ public class ReportService {
 		ReportData data = buildData(analysis, principal);
 		byte[] pdf = renderer.render(data);
 
-		String reportKey = storage.save(pdf);
-		try {
-			Report saved = repository.save(new NewReport(principal.id(), data.title(), documentKey, reportKey, pdf.length));
-			return mapper.toDto(saved);
-		} catch (RuntimeException e) {
+		synchronized (storage) {
+			String reportKey = storage.save(pdf);
+			Report saved;
 			try {
-				storage.delete(reportKey);
-			} catch (StorageException ex) {
-				log.warn("Файл отчёта не удалён после ошибки сохранения: {}", reportKey, ex);
+				saved = repository.save(new NewReport(principal.id(), analysis.document().getOriginalFilename(), reportKey, pdf.length));
+			} catch (RuntimeException e) {
+				try {
+					storage.delete(reportKey);
+				} catch (StorageException ex) {
+					e.addSuppressed(ex);
+				}
+				throw e;
 			}
-			throw e;
+			return mapper.toDto(saved);
 		}
 	}
 
@@ -106,18 +109,22 @@ public class ReportService {
 		List<ReportData.FieldRow> fields = a.fields().stream().map(f -> new ReportData.FieldRow(fieldTypeName(f), f.value(), f.label())).toList();
 		String classification = typeName(a.classification().type()) + " (уверенность " + Math.round(a.classification().confidence() * 100) + "%)";
 
-		return new ReportData("Отчёт по документу: " + d.getOriginalFilename(), DATE_TIME.format(Instant.now()), principal
-		    .username(), properties, classification, a.summary(), fields, sourceName(a.text().source()), text, truncated);
+		return new ReportData(Report.titleFor(d.getOriginalFilename()), DATE_TIME.format(Instant.now()), principal.username(), properties, classification, a
+		    .summary(), fields, sourceName(a.text().source()), text, truncated);
 	}
 
 	private static String fieldTypeName(ExtractedField f) {
 		FieldType type = f.type();
 		if (type == null) {
-			return "—";
+			return "-";
 		}
 		return switch (type) {
 			case DATE -> "Дата";
 			case INN -> "ИНН";
+			case INN_UNVERIFIED -> "ИНН (контрольная цифра не совпадает)";
+			case UNP -> "УНП";
+			case UNP_UNVERIFIED -> "УНП (контрольная цифра не совпадает)";
+			case KPP -> "КПП";
 			case AMOUNT -> "Сумма";
 			case DOC_NUMBER -> "Номер документа";
 		};
@@ -138,7 +145,7 @@ public class ReportService {
 
 	private static String statusName(DocumentStatus status) {
 		if (status == null) {
-			return "—";
+			return "-";
 		}
 		return switch (status) {
 			case UPLOADED -> "Загружен";

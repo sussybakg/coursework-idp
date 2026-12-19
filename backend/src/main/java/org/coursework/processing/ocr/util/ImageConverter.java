@@ -1,5 +1,6 @@
 package org.coursework.processing.ocr.util;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
@@ -15,8 +16,11 @@ public final class ImageConverter {
 	public static Mat toMat(BufferedImage source) {
 		BufferedImage bgr = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_3BYTE_BGR);
 		Graphics2D graphics = bgr.createGraphics();
-		graphics.drawImage(source, 0, 0, null);
-		graphics.dispose();
+		try {
+			graphics.drawImage(source, 0, 0, Color.WHITE, null);
+		} finally {
+			graphics.dispose();
+		}
 
 		byte[] pixels = ((DataBufferByte) bgr.getRaster().getDataBuffer()).getData();
 		Mat mat = new Mat(bgr.getHeight(), bgr.getWidth(), CvType.CV_8UC3);

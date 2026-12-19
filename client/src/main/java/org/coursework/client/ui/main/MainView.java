@@ -12,7 +12,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import org.coursework.client.ui.common.PageState;
-import org.coursework.client.ui.common.ReviewUi;
 import org.coursework.client.ui.settings.SettingsView;
 
 import static org.coursework.client.ui.common.ReviewUi.*;
@@ -24,7 +23,6 @@ public class MainView {
     private final Button logout = button("Выйти", "danger");
     private final Label summary = label("", "meta");
     private final Label statusText = label("", "meta");
-    private final Label statusDot = label("●", "status-dot");
     private final Label error = label("", "meta", "error-text");
     private final ToggleGroup tabs = new ToggleGroup();
     private final Map<ToggleButton, Page> pages = new LinkedHashMap<>();
@@ -35,7 +33,7 @@ public class MainView {
         tabStrip.setAlignment(Pos.CENTER);
         sections.forEach((name, page) -> {
             ToggleButton tab = new ToggleButton(name);
-            tab.getStyleClass().add("pill-tab");
+            tab.getStyleClass().add("section-tab");
             tab.setToggleGroup(tabs);
             tab.setOnAction(event -> request(page, tab, settings));
             pages.put(tab, page);
@@ -45,14 +43,14 @@ public class MainView {
         header.getStyleClass().add("top-bar");
         header.setLeft(label("Обработка документов", "app-title"));
         BorderPane.setAlignment(header.getLeft(), Pos.CENTER_LEFT);
-        Label avatar = ReviewUi.avatar(username);
-        avatar.getStyleClass().add("account-avatar");
-        header.setRight(row(avatar, new Label(username), logout));
+        HBox account = row(label(username, "username"), logout);
+        account.setSpacing(16);
+        header.setRight(account);
         root.setTop(header);
 
         error.setVisible(false);
         error.managedProperty().bind(error.visibleProperty());
-        HBox footer = row(summary, spacer(), error, statusDot, statusText);
+        HBox footer = row(summary, spacer(), error, statusText);
         footer.getStyleClass().add("bottom-bar");
         root.setBottom(footer);
         if (settings != null) {
@@ -106,7 +104,6 @@ public class MainView {
     private final javafx.beans.value.ChangeListener<String> toneListener = (obs, old, tone) -> setTone(tone);
 
     private void setTone(String tone) {
-        statusDot.getStyleClass().setAll("label", "status-dot", tone);
         statusText.getStyleClass().setAll("label", "meta", "status-text", tone);
     }
 

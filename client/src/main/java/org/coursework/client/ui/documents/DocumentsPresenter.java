@@ -15,7 +15,10 @@ import javafx.scene.control.MenuItem;
 import org.coursework.client.document.DocumentApi;
 import org.coursework.client.document.DocumentInfo;
 import org.coursework.client.table.TableData;
-import org.coursework.client.table.TableParser;
+import org.coursework.client.table.Labels;
+import org.coursework.client.network.ApiResult;
+import org.coursework.processing.analysis.classification.Classification;
+import org.coursework.processing.analysis.fields.ExtractedField;
 import org.coursework.client.ui.async.BackgroundExecutor;
 import org.coursework.client.ui.async.NetworkCall;
 import org.coursework.client.ui.async.Scheduler;
@@ -25,13 +28,14 @@ import org.coursework.client.ui.navigation.Navigator;
 import org.coursework.client.user.OperationResult;
 
 public final class DocumentsPresenter {
+    private final boolean allowAnalysis;
     private record Analysis(String result, TableData fields, String text, String error) {}
 
     private final DocumentsView view;
     private final DocumentApi api;
-    private final BackgroundExecutor executor;
     private final NetworkCall call;
     private final Scheduler scheduler;
+    private final BiConsumer<DocumentInfo, Boolean> report;
     private final Map<String, Analysis> analyses = new HashMap<>();
     private int previewGeneration;
     private boolean waitingForOcr;
@@ -41,41 +45,57 @@ public final class DocumentsPresenter {
                               BiConsumer<DocumentInfo, Boolean> report) {
         this.view = view;
         this.api = api;
-        this.executor = executor;
+        allowAnalysis = permissions.contains("DOCUMENT_ANALYSIS");
         this.scheduler = scheduler;
+        this.report = report;
         call = new NetworkCall(executor, navigator, busy -> view.setBusy(busy || waitingForOcr), this::error);
         view.onSelection(this::selected);
         view.onRetry(() -> loadPreview(view.selected()));
         view.upload.setOnAction(event -> upload());
         view.open.setOnAction(event -> deliver(null));
         view.analyzeRight.setOnAction(event -> analyze());
-        view.report.setOnAction(event -> {
-            DocumentInfo document = view.selected();
-            if (document == null) return;
-            boolean ocr = view.useOcr();
-            if (ocr) withOcr(document, () -> report.accept(document, true));
-            else report.accept(document, false);
-        });
+        view.report.setOnAction(event -> createReport(view.selected(), view.useOcr()));
         List<MenuItem> actions = new ArrayList<>();
         actions.add(action("Обновить список", () -> refresh(null)));
-        actions.add(action("Скачать документ…", () -> {
+        actions.add(action("Скачать документ", () -> {
             DocumentInfo document = view.selected();
             if (document == null) return;
             Path target = ReviewFiles.choose(view.root(), "Скачать документ", document.filename());
             if (target != null) deliver(target);
         }));
         actions.add(action("Извлечь текст", this::extractText));
-        if (permissions.contains("BASIC_ANALYSIS")) {
+        if (allowAnalysis) {
+            view.statistics.setOnAction(event -> statistics());
+            actions.add(action("Проверить реквизиты", this::validateFields));
+            actions.add(action("Определить тип", () -> partial(true)));
+            actions.add(action("Извлечь реквизиты", () -> partial(false)));
             actions.add(action("Показать краткое содержание", this::summarize));
             actions.add(action("Найти дубликаты", this::duplicates));
         }
-        if (permissions.contains("DOCUMENT_DELETE")) actions.add(action("Удалить документ…", this::delete));
+        if (permissions.contains("DOCUMENT_DELETE")) actions.add(action("Удалить документ", this::delete));
         view.installActions(actions);
         refresh(null);
     }
 
+    public void createSelectedReport(DocumentInfo document) {
+        if (document == null) return;
+        view.selectDocument(document);
+        createReport(document, false);
+    }
+
+    private void createReport(DocumentInfo document, boolean ocr) {
+        if (document == null || waitingForOcr) return;
+        prepare(document, ocr, view.refreshText(), () -> {
+            report.accept(document, ocr);
+        });
+    }
+
     private void refresh(String key) {
         call.run(api::list, documents -> view.setDocuments(documents, key, key != null));
+    }
+
+    public void reloadMetadata() {
+        call.runQuiet(api::list, documents -> view.setDocuments(documents, null, false), () -> {});
     }
 
     private void selected(DocumentInfo document) {
@@ -94,9 +114,9 @@ public final class DocumentsPresenter {
             return;
         }
         view.loading();
-        executor.run(() -> DocumentPreview.load(document, api), output -> {
+        call.runQuiet(() -> DocumentPreview.load(document, api), output -> {
             if (generation == previewGeneration) view.showPreview(document, output);
-        }, failure -> {
+        }, () -> {
             if (generation == previewGeneration) {
                 view.showPreview(document, new DocumentPreview(DocumentPreview.Mode.ERROR, null, null, false,
                         "Файл недоступен. Повторите попытку."));
@@ -114,8 +134,6 @@ public final class DocumentsPresenter {
         DocumentInfo document = view.selected();
         if (document == null) return;
         run(() -> {
-            Path local = api.localPath(document.storageKey());
-            if (target == null && local != null) return ReviewFiles.open(local);
             return ReviewFiles.deliver(api.download(document.storageKey()), document.filename(), target);
         }, result -> view.notification(result.message(), false));
     }
@@ -124,46 +142,81 @@ public final class DocumentsPresenter {
         DocumentInfo document = view.selected();
         if (document == null || waitingForOcr) return;
         boolean ocr = view.useOcr();
-        Runnable analyze = () -> call.run(() -> {
-            String key = document.storageKey();
-            OperationResult classification = api.classify(key, ocr);
-            if (!classification.success()) return new Analysis(null, null, null, classification.message());
-            OperationResult fields = api.extractValues(key, ocr);
-            OperationResult text = api.extractText(key, ocr);
-            String output = "Классификация\n" + format(classification.data());
-            TableData extracted = fields.success() ? TableParser.parse(fields.data(), "Значение") : null;
-            String failure = !fields.success() ? fields.message() : !text.success() ? text.message() : null;
-            return new Analysis(output, extracted, text.success() ? text.data() : null, failure);
-        }, result -> apply(document, result));
-        if (ocr) withOcr(document, analyze);
-        else analyze.run();
+        boolean refreshText = view.refreshText();
+        prepare(document, ocr, refreshText, () -> runTyped(() -> api.analyze(document.storageKey(), ocr), result -> {
+            String output = "Классификация\n" + formatClassification(result.classification())
+                    + "\n\nКраткое содержание\n" + result.summary();
+            apply(document, new Analysis(output, fieldTable(result.fields()), result.text(), null));
+        }));
+    }
+
+    private void partial(boolean classification) {
+        DocumentInfo doc = view.selected();
+        if (doc == null || waitingForOcr) return;
+        boolean ocr = view.useOcr();
+        prepare(doc, ocr, view.refreshText(), () -> {
+            if (classification) {
+                runTyped(() -> api.classify(doc.storageKey(), ocr), result -> {
+                    Analysis previous = analyses.get(doc.storageKey());
+                    apply(doc, new Analysis(formatClassification(result), previous == null ? null : previous.fields(),
+                            previous == null ? null : previous.text(), null));
+                });
+            } else {
+                runTyped(() -> api.extractValues(doc.storageKey(), ocr), result -> {
+                    Analysis previous = analyses.get(doc.storageKey());
+                    apply(doc, new Analysis("Реквизиты документа", fieldTable(List.of(result)),
+                            previous == null ? null : previous.text(), null));
+                });
+            }
+        });
+    }
+
+    private void validateFields() {
+        DocumentInfo doc = view.selected();
+        if (doc == null || waitingForOcr) return;
+        boolean ocr = view.useOcr();
+        prepare(doc, ocr, view.refreshText(), () -> runTyped(() -> api.validate(doc.storageKey(), ocr), result -> {
+            DocumentDialogs.validation(view.root(), doc.filename(), result);
+            reloadMetadata();
+        }));
+    }
+
+    private void statistics() {
+        runTyped(api::statistics, result -> {
+            DocumentDialogs.statistics(view.root(), result);
+        });
     }
 
     private void apply(DocumentInfo document, Analysis output) {
         analyses.put(document.storageKey(), output);
         if (view.selected() != null && view.selected().storageKey().equals(document.storageKey())) {
             view.setAnalysis(output.result(), output.fields(), output.text());
+            view.showResultTab();
             if (output.error() != null) error(output.error());
             else view.clearNotification();
         }
+        reloadMetadata();
     }
 
     private void summarize() {
         DocumentInfo document = view.selected();
         if (document == null || waitingForOcr) return;
         boolean ocr = view.useOcr();
-        Runnable summarize = () -> run(() -> api.summarize(document.storageKey(), ocr, 10), result -> {
+        Runnable summarize = () -> run(() -> api.summarize(document.storageKey(), ocr), result -> {
             Analysis previous = analyses.get(document.storageKey());
             apply(document, new Analysis("Краткое содержание\n" + result.data(),
                     previous == null ? null : previous.fields(), previous == null ? null : previous.text(), null));
         });
-        if (ocr) withOcr(document, summarize);
-        else summarize.run();
+        prepare(document, ocr, view.refreshText(), summarize);
     }
 
     private void extractText() {
         DocumentInfo document = view.selected();
         if (document == null || waitingForOcr) return;
+        if (document.isImage() && !allowAnalysis) {
+            error("Для извлечения текста из изображения требуется право анализа");
+            return;
+        }
         boolean ocr = view.useOcr();
         Runnable extract = () -> run(() -> api.extractText(document.storageKey(), ocr), result -> {
             Analysis previous = analyses.get(document.storageKey());
@@ -171,13 +224,16 @@ public final class DocumentsPresenter {
                     result.data(), null));
             if (view.selected() != null && view.selected().storageKey().equals(document.storageKey())) view.showTextTab();
         });
-        if (ocr) withOcr(document, extract);
-        else extract.run();
+        if (allowAnalysis) prepare(document, ocr, view.refreshText(), extract);
+        else run(() -> api.extractText(document.storageKey(), ocr, view.refreshText()), result -> {
+            apply(document, new Analysis(null, null, result.data(), null));
+            view.showTextTab();
+        });
     }
 
     private void duplicates() {
-        run(api::findDuplicates, result -> {
-            String duplicates = format(result.data());
+        runTyped(api::findDuplicates, result -> {
+            String duplicates = java.util.Arrays.stream(result).map(d -> d.originalFilename()).collect(java.util.stream.Collectors.joining(", "));
             view.notification(duplicates.isBlank() ? "Дубликаты не найдены." : "Дубликаты: " + duplicates, false);
         });
     }
@@ -197,16 +253,17 @@ public final class DocumentsPresenter {
         });
     }
 
-    private void withOcr(DocumentInfo document, Runnable continuation) {
-        call.run(() -> api.status(document.storageKey()), status -> {
-            if (!status.success()) {
-                error(status.message());
-            } else if (status.status().hasOcrText()) {
-                continuation.run();
-            } else if (status.status().isProcessing()) {
-                waitForOcr(document, continuation, 150);
-            } else {
-                run(() -> api.startOcr(document.storageKey()), result -> waitForOcr(document, continuation, 150));
+    private void prepare(DocumentInfo document, boolean ocr, boolean refresh, Runnable continuation) {
+        runTyped(() -> api.prepare(document.storageKey(), ocr, refresh), result -> {
+            if (refresh) {
+                analyses.remove(document.storageKey());
+                if (view.selected() != null && view.selected().storageKey().equals(document.storageKey()))
+                    view.setAnalysis(null, null, null);
+            }
+            switch (result) {
+                case READY -> continuation.run();
+                case WAIT -> waitForOcr(document, continuation, 150);
+                default -> error("Неизвестный ответ сервера при подготовке текста");
             }
         });
     }
@@ -220,7 +277,9 @@ public final class DocumentsPresenter {
                 waitForOcr(document, continuation, attempts - 1);
             } else {
                 finishOcr();
-                if (result.success() && result.status().hasOcrText()) continuation.run();
+                if (result.success()) view.updateDocumentStatus(document.storageKey(), result.status().state());
+                reloadMetadata();
+                if (result.success() && result.status().ocrReady()) continuation.run();
                 else error(result.success() ? "Распознавание не завершилось успешно." : result.message());
             }
         }, this::finishOcr));
@@ -228,6 +287,7 @@ public final class DocumentsPresenter {
 
     private void finishOcr() {
         waitingForOcr = false;
+        view.clearNotification();
         view.setBusy(false);
     }
 
@@ -247,8 +307,21 @@ public final class DocumentsPresenter {
         return item;
     }
 
-    private static String format(String data) {
-        TableData table = TableParser.parse(data, "Значение");
-        return table.rows().stream().map(row -> String.join(" · ", row)).collect(java.util.stream.Collectors.joining("\n"));
+    private <T> void runTyped(Supplier<ApiResult<T>> operation, Consumer<T> success) {
+        view.clearNotification();
+        call.run(operation, result -> {
+            if (result.success()) success.accept(result.data());
+            else error(result.message());
+        });
+    }
+
+    private static String formatClassification(Classification value) {
+        return Labels.value(value.type().name()) + ", " + Math.round(value.confidence() * 100) + "%";
+    }
+
+    private static TableData fieldTable(List<ExtractedField> fields) {
+        return new TableData(List.of("Тип", "Значение", "Название"), fields.stream()
+                .map(f -> List.of(Labels.value(f.type().name()), f.value(), f.label() == null ? "" : f.label()))
+                .toList());
     }
 }

@@ -24,13 +24,17 @@ public final class Labels {
             Map.entry("uploadedAt", "Загружен"),
             Map.entry("title", "Название"),
             Map.entry("createdAt", "Создан"),
-            Map.entry("sourceStorageKey", "Ключ документа"),
+            Map.entry("sourceFilename", "Имя документа"),
             Map.entry("sha256", "SHA-256"));
 
     private static final Map<String, String> VALUES = Map.ofEntries(
             Map.entry("DATE", "Дата"),
             Map.entry("AMOUNT", "Сумма"),
             Map.entry("INN", "ИНН"),
+            Map.entry("INN_UNVERIFIED", "ИНН (проверьте)"),
+            Map.entry("UNP", "УНП"),
+            Map.entry("UNP_UNVERIFIED", "УНП (проверьте)"),
+            Map.entry("KPP", "КПП"),
             Map.entry("DOC_NUMBER", "Номер документа"),
             Map.entry("CONTRACT", "Договор"),
             Map.entry("INVOICE", "Счёт"),

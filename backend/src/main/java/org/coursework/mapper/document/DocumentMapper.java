@@ -13,14 +13,13 @@ import org.coursework.model.dto.document.DocumentStatusDTO;
 import org.coursework.model.dto.request.StorageKeyDTO;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentFormat;
-import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.network.protocol.Request;
 import org.coursework.processing.analysis.classification.Classification;
 import org.coursework.processing.analysis.fields.ExtractedField;
 import tools.jackson.databind.JsonNode;
 
 public class DocumentMapper {
-	private static final int DEFAULT_MAX_SENTENCES = 8;
+	private static final int DEFAULT_MAX_SENTENCES = 10;
 
 	private final JsonSupport json;
 
@@ -46,10 +45,15 @@ public class DocumentMapper {
 		return json.requireBoolean(json.readObject(request), "ocrRequired");
 	}
 
+	public boolean readRefreshText(Request request) {
+		JsonNode body = json.readObject(request);
+		return body.has("refreshText") && json.requireBoolean(body, "refreshText");
+	}
+
 	public int readMaxSentences(Request request) {
 		try {
 			JsonNode node = json.readObject(request).get("maxSentences");
-			return node != null ? node.asInt(DEFAULT_MAX_SENTENCES) : DEFAULT_MAX_SENTENCES;
+			return node != null ? Math.max(1, Math.min(50, node.asInt(DEFAULT_MAX_SENTENCES))) : DEFAULT_MAX_SENTENCES;
 		} catch (RuntimeException e) {
 			return DEFAULT_MAX_SENTENCES;
 		}
@@ -88,7 +92,7 @@ public class DocumentMapper {
 		return json.write(summary);
 	}
 
-	public String statusToJson(DocumentStatus status) {
-		return json.write(new DocumentStatusDTO(status));
+	public String statusToJson(DocumentStatusDTO status) {
+		return json.write(status);
 	}
 }

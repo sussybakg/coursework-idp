@@ -12,9 +12,13 @@ public interface UserRepository {
 
 	User deleteByUsername(String username);
 
+	User deleteByUsername(String username, Role actorRole);
+
 	List<User> findAll();
 
 	User update(String username, String newUsername, Role role, String hashedPassword);
+
+	User update(String username, String newUsername, Role role, String hashedPassword, Role actorRole);
 
 	void recordLogin(long id);
 

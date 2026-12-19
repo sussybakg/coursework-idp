@@ -74,8 +74,7 @@ class UserActionsTest {
 	@DisplayName("ListUsersAction: возвращает JSON из mapper")
 	void listUsers() {
 		String lastLogin = "2026-12-06T09:30:00Z";
-		when(userService.findAll()).thenReturn(List.of(
-		    new UserDTO(1, "admin", "ADMIN", null, lastLogin), new UserDTO(2, "bob", "USER")));
+		when(userService.findAll()).thenReturn(List.of(new UserDTO(1, "admin", "ADMIN", null, lastLogin), new UserDTO(2, "bob", "USER")));
 		when(userMapper.usersToJson(any())).thenReturn("[\"json\"]");
 		ListUsersAction action = new ListUsersAction(userService, userMapper);
 
@@ -83,8 +82,7 @@ class UserActionsTest {
 
 		assertTrue(result.response().success());
 		assertEquals("[\"json\"]", result.response().data());
-		verify(userMapper).usersToJson(List.of(
-		    new UserDTO(1, "admin", "ADMIN", true, lastLogin), new UserDTO(2, "bob", "USER", false, null)));
+		verify(userMapper).usersToJson(List.of(new UserDTO(1, "admin", "ADMIN", true, lastLogin), new UserDTO(2, "bob", "USER", false, null)));
 		assertEquals(Permission.USER_MANAGE, action.getPermission());
 	}
 
@@ -103,6 +101,17 @@ class UserActionsTest {
 		verify(userValidator).validate(any(UserCredentials.class));
 		verify(userService).save("new", "pass", Role.USER);
 		assertEquals(Permission.USER_MANAGE, action.getPermission());
+	}
+
+	@Test
+	void securityAdminCannotAssignAdminRole() {
+		var securityAdmin = new Principal(3, "security", Role.SECURITY_ADMIN);
+		when(userMapper.readCredentials(any())).thenReturn(new UserCredentials("new", "pass"));
+		when(userMapper.readRole(any(), eq(Role.USER))).thenReturn(Role.ADMIN);
+		RegisterAction action = new RegisterAction(userService, userMapper, userValidator);
+		assertThrows(org.coursework.exception.access.NoPermissionException.class,
+		    () -> action.execute(REQUEST, new RequestContext(securityAdmin)));
+		org.mockito.Mockito.verifyNoInteractions(userService);
 	}
 
 	@Test
@@ -149,6 +158,7 @@ class UserActionsTest {
 		DispatchResult result = action.execute(REQUEST, new RequestContext(ADMIN));
 
 		assertTrue(result.response().success());
+		assertEquals(new SessionChange.InvalidateUserSessions(2), result.sessionChange());
 		assertEquals(Permission.USER_MANAGE, action.getPermission());
 	}
 
@@ -162,7 +172,7 @@ class UserActionsTest {
 	}
 
 	@Test
-	@DisplayName("DeleteUserAction: успешное удаление возвращает SessionChange.DeleteUser")
+	@DisplayName("DeleteUserAction: успешное удаление возвращает SessionChange.InvalidateUserSessions")
 	void deleteOk() {
 		when(userMapper.readUsername(any())).thenReturn("bob");
 		when(userService.deleteByUsername("bob")).thenReturn(BOB);
@@ -171,7 +181,7 @@ class UserActionsTest {
 		DispatchResult result = action.execute(REQUEST, new RequestContext(ADMIN));
 
 		assertTrue(result.response().success());
-		assertInstanceOf(SessionChange.DeleteUser.class, result.sessionChange());
+		assertInstanceOf(SessionChange.InvalidateUserSessions.class, result.sessionChange());
 		assertEquals(Permission.USER_MANAGE, action.getPermission());
 	}
 

@@ -24,11 +24,17 @@ public class Report {
 	@OnDelete(action = OnDeleteAction.CASCADE)
 	private User owner;
 
-	@Column(nullable = false)
-	private String title;
+	@Column(name = "source_filename", nullable = false)
+	private String sourceFilename;
 
-	@Column(nullable = false)
-	private String sourceStorageKey;
+	public static String titleFor(String filename) {
+		return "Отчёт по документу: " + filename;
+	}
+
+	@Transient
+	public String getTitle() {
+		return titleFor(sourceFilename);
+	}
 
 	@Column(nullable = false, unique = true)
 	private String storageKey;
@@ -42,11 +48,9 @@ public class Report {
 	public Report() {
 	}
 
-	public Report(@NonNull User owner, @NonNull String title, @NonNull String sourceStorageKey, @NonNull String storageKey, long sizeBytes,
-	    @NonNull Instant createdAt) {
+	public Report(@NonNull User owner, @NonNull String sourceFilename, @NonNull String storageKey, long sizeBytes, @NonNull Instant createdAt) {
 		this.owner = owner;
-		this.title = title;
-		this.sourceStorageKey = sourceStorageKey;
+		this.sourceFilename = sourceFilename;
 		this.storageKey = storageKey;
 		this.sizeBytes = sizeBytes;
 		this.createdAt = createdAt;

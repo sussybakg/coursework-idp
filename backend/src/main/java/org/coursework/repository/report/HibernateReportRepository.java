@@ -27,7 +27,7 @@ public class HibernateReportRepository implements ReportRepository {
 			Report[] result = new Report[1];
 			sessionFactory.inTransaction(session -> {
 				User owner = session.getReference(User.class, data.ownerId());
-				Report report = new Report(owner, data.title(), data.sourceStorageKey(), data.storageKey(), data.sizeBytes(), Instant.now());
+				Report report = new Report(owner, data.sourceFilename(), data.storageKey(), data.sizeBytes(), Instant.now());
 				session.persist(report);
 				session.flush();
 				result[0] = report;
@@ -38,6 +38,11 @@ public class HibernateReportRepository implements ReportRepository {
 		} catch (Exception e) {
 			throw new RepositoryException("Ошибка сохранения отчёта", e);
 		}
+	}
+
+	@Override
+	public List<String> findAllStorageKeys() {
+		return sessionFactory.fromTransaction(session -> session.createSelectionQuery("select r.storageKey from Report r", String.class).list());
 	}
 
 	@Override

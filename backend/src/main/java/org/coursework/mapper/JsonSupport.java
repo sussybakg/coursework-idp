@@ -80,6 +80,14 @@ public class JsonSupport {
 		}
 	}
 
+	public <T> T read(String data, Class<T> type) {
+		try {
+			return mapper.readValue(data, type);
+		} catch (JacksonException e) {
+			throw new BadRequestException("Не удалось прочитать данные JSON", e);
+		}
+	}
+
 	public String write(Object value) {
 		try {
 			return mapper.writeValueAsString(value);

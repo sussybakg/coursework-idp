@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 import javafx.scene.Node;
 import javafx.stage.FileChooser;
-import org.coursework.client.document.DownloadResult;
+import org.coursework.client.network.DownloadResult;
 import org.coursework.client.user.OperationResult;
 
 public final class ReviewFiles {

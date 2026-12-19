@@ -40,8 +40,8 @@ public final class SettingsView {
     private final TableView<EnvEntry> table = new TableView<>(entries);
     private final Button save = button("Сохранить", "primary");
     private final Button cancel = button("Отменить", "secondary");
-    private final Label status = label("", "meta");
-    private final Label missing = label("", "meta");
+    private final Button ocrSettings = button("Параметры OCR", "secondary");
+    private final Label missing = label("", "meta", "warning-text");
     private final HBox confirmation = row();
     private final HBox banner = row();
     private int originalCount;
@@ -51,13 +51,16 @@ public final class SettingsView {
     private int invalidKeys;
     private boolean loaded;
 
-    public SettingsView(Path path) {
+    public SettingsView(Path path) { this(path, true); }
+
+    public SettingsView(Path path, boolean canManageOcr) {
+        ocrSettings.setVisible(canManageOcr);
+        ocrSettings.managedProperty().bind(ocrSettings.visibleProperty());
         file = new EnvFile(path.toAbsolutePath().normalize());
         root.getStyleClass().add("page");
-        VBox headings = new VBox(3, label("Настройки", "heading"), label("Переменные окружения (.env)", "muted"));
         Button reference = button("Справочник переменных", "secondary");
         reference.setOnAction(event -> showReference());
-        HBox toolbar = row(headings, spacer(), reference, save, cancel);
+        HBox toolbar = row(label("Настройки", "heading"), spacer(), ocrSettings, reference, save, cancel);
 
         table(table, "Переменных пока нет. Добавьте первую.");
         table.setFixedCellSize(-1);
@@ -74,28 +77,23 @@ public final class SettingsView {
         key.setCellFactory(ignored -> new EntryCell(true));
         TableColumn<EnvEntry, EnvEntry> value = column("VALUE", 510, entry -> null);
         value.setCellFactory(ignored -> new EntryCell(false));
-        TableColumn<EnvEntry, EnvEntry> actions = column("", 175, this::removeAction);
-        actions.setMinWidth(175);
-        actions.setMaxWidth(175);
-        table.getColumns().setAll(List.of(key, value, actions));
+        table.getColumns().setAll(List.of(key, value));
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        Button add = button("Добавить переменную", "ghost");
-        add.setGraphic(icon(PLUS, 16, "#78716C"));
+        Button add = button("Добавить переменную", "secondary");
+        add.getStyleClass().add("add-variable");
+        add.setGraphic(icon(PLUS, 16, "#2563EB"));
         add.setOnAction(event -> add());
-        VBox card = new VBox(10, banner, table, add);
-        card.getStyleClass().addAll("card", "padded-card");
-        VBox.setVgrow(card, Priority.ALWAYS);
-        Label pathLabel = label(file.path().toString(), "meta", "mono-path");
+        Label pathLabel = label(file.path().toString(), "meta");
         pathLabel.setWrapText(true);
-        HBox pathRow = row(label("Файл", "meta"), pathLabel, spacer(), status);
+        HBox pathRow = row(label("Файл", "meta"), pathLabel);
         VBox footer = new VBox(5, pathRow, missing, confirmation);
         missing.managedProperty().bind(missing.visibleProperty());
         banner.managedProperty().bind(banner.visibleProperty());
         confirmation.managedProperty().bind(confirmation.visibleProperty());
         confirmation.getStyleClass().add("inline-warning");
         banner.getStyleClass().add("inline-error");
-        root.getChildren().setAll(toolbar, card, footer);
+        root.getChildren().setAll(toolbar, banner, table, add, footer);
 
         save.setOnAction(event -> save());
         cancel.setOnAction(event -> ask("Отменить изменения?", "Да", "Нет", this::reload));
@@ -109,7 +107,7 @@ public final class SettingsView {
         TableView<EnvReference.Variable> variables = new TableView<>();
         table(variables, "Нет переменных.");
         variables.getColumns().setAll(List.of(
-                column("Переменная", 255, variable -> referenceCell(variable.name(), "mono")),
+                column("Переменная", 255, variable -> referenceCell(variable.name())),
                 column("По умолчанию", 230, variable -> referenceCell(variable.defaultValue())),
                 column("Назначение", 365, variable -> referenceCell(variable.description()))));
         variables.getItems().setAll(EnvReference.VARIABLES);
@@ -117,15 +115,15 @@ public final class SettingsView {
 
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle("Справочник переменных окружения");
-        dialog.setHeaderText("Значения применяются после перезапуска соответствующего приложения");
+        dialog.setHeaderText("Значения из файла читаются при запуске. Настройки OCR, сохранённые на сервере, имеют приоритет.");
         dialog.getDialogPane().setContent(variables);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         dialog.setResizable(true);
         Dialogs.attach(dialog, root).showAndWait();
     }
 
-    private static Label referenceCell(String text, String... classes) {
-        Label cell = label(text, classes);
+    private static Label referenceCell(String text) {
+        Label cell = label(text);
         cell.setMaxWidth(Double.MAX_VALUE);
         cell.setTooltip(new Tooltip(text));
         return cell;
@@ -133,6 +131,7 @@ public final class SettingsView {
 
     public Parent root() { return root; }
     public PageState state() { return state; }
+    public void onOcrSettings(Runnable action) { ocrSettings.setOnAction(event -> action.run()); }
     public boolean isDirty() { return edited > 0; }
 
     public void handleShortcut(KeyEvent event) {
@@ -296,13 +295,11 @@ public final class SettingsView {
         edited = (int) (originalCount - retained + entries.stream().filter(EnvEntry::isChanged).count());
         long pairs = entries.stream().filter(entry -> !entry.isOpaque()).count();
         boolean failed = error || invalidKeys > 0;
-        String text = failed ? "Ошибка" : isDirty() ? "Не сохранено" : "Сохранено";
+        String text = invalidKeys > 0 ? "Ошибка: исправьте поля (" + invalidKeys + ")"
+                : error ? "Ошибка" : isDirty() ? "Не сохранено" : "Сохранено";
         String tone = failed ? "error" : isDirty() ? "warning" : "success";
-        state.summary("Переменных: " + pairs + " · Изменено: " + edited);
+        state.summary("Переменных: " + pairs + ", Изменено: " + edited);
         state.status(text, tone);
-        status.setText(invalidKeys > 0 ? "Ошибка: исправьте поля (" + invalidKeys + ")"
-                : "Изменено: " + edited + " · Статус: " + text);
-        status.getStyleClass().setAll("label", "meta", "status-text", tone);
         save.setDisable(!loaded || !isDirty());
         cancel.setDisable(!isDirty());
     }
@@ -311,6 +308,7 @@ public final class SettingsView {
         private final boolean keyCell;
         private EnvEntry entry;
         private HBox fields;
+        private Node remove;
         private TextField field;
         private Label validation;
         private boolean revealed;
@@ -326,12 +324,18 @@ public final class SettingsView {
             revealed = false;
             if (empty || item == null) {
                 setGraphic(null);
-            } else if (item.isOpaque()) {
-                setGraphic(keyCell ? badge("Нераспознанная строка", "warning") : null);
+            } else if (keyCell) {
+                if (item.isOpaque()) setGraphic(statusLabel("Нераспознанная строка", "warning"));
+                else createKey(item);
             } else {
+                remove = removeAction(item);
                 fields = row();
-                if (keyCell) createKey(item);
-                else renderValue(item, false);
+                if (item.isOpaque()) {
+                    fields.getChildren().setAll(spacer(), remove);
+                    setGraphic(fields);
+                } else {
+                    renderValue(item, false);
+                }
             }
         }
 
@@ -379,6 +383,7 @@ public final class SettingsView {
                 });
                 fields.getChildren().add(visibility);
             }
+            fields.getChildren().add(remove);
             setGraphic(fields);
             if (focus) field.requestFocus();
         }

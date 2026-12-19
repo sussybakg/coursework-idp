@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import java.time.Instant;
+import java.util.Map;
 
 import org.coursework.exception.request.BadRequestException;
 import org.coursework.model.entity.document.Document;
@@ -41,7 +42,7 @@ class OcrJobServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new OcrJobService(repository, storage, extractor);
+		service = new OcrJobService(repository, storage, Map.of(DocumentFormat.PDF, extractor));
 	}
 
 	@AfterEach
@@ -59,7 +60,7 @@ class OcrJobServiceTest {
 		} catch (ReflectiveOperationException e) {
 			throw new RuntimeException(e);
 		}
-		return new Document(owner, "f.pdf", DocumentFormat.PDF, 10, "sha", "key-1", DocumentStatus.UPLOADED, Instant
+		return new Document(owner, "f.pdf", 10, "sha", "key-1", DocumentStatus.UPLOADED, Instant
 		    .parse("2026-01-01T00:00:00Z"), new DocumentTypeEntity("UNKNOWN", "—"));
 	}
 
@@ -93,6 +94,25 @@ class OcrJobServiceTest {
 	void ocrFailed() throws InterruptedException {
 		when(storage.read("key-1")).thenReturn(new byte[]{1});
 		when(extractor.extract(any())).thenThrow(new RuntimeException("boom"));
+
+		service.start(document());
+
+		verify(repository, timeout(2000)).updateStatus("key-1", DocumentStatus.FAILED);
+	}
+
+	@Test
+	void emptyTextMarksDocumentFailed() {
+		when(storage.read("key-1")).thenReturn(new byte[]{1});
+		when(extractor.extract(any())).thenReturn("   ");
+		service.start(document());
+		verify(repository, timeout(2000)).updateStatus("key-1", DocumentStatus.FAILED);
+		verify(repository, org.mockito.Mockito.never()).updateDocumentText(org.mockito.ArgumentMatchers.eq("key-1"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(TextSource.OCR));
+	}
+
+	@Test
+	void outOfMemoryMarksDocumentFailed() {
+		when(storage.read("key-1")).thenReturn(new byte[]{1});
+		when(extractor.extract(any())).thenThrow(new OutOfMemoryError("Java heap space"));
 
 		service.start(document());
 

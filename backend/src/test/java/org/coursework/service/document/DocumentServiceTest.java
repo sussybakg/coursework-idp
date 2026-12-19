@@ -2,8 +2,10 @@ package org.coursework.service.document;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,6 +34,8 @@ import org.coursework.storage.DocumentStorage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -73,7 +77,7 @@ class DocumentServiceTest {
 	}
 
 	private static Document document(long ownerId, DocumentFormat format) {
-		return new Document(owner(ownerId), "f." + format.name().toLowerCase(), format, 10, "sha", "key-1", DocumentStatus.UPLOADED, Instant
+		return new Document(owner(ownerId), "f." + format.name().toLowerCase(), 10, "sha", "key-1", DocumentStatus.UPLOADED, Instant
 		    .parse("2026-01-01T00:00:00Z"), new DocumentTypeEntity("UNKNOWN", "—"));
 	}
 
@@ -85,7 +89,7 @@ class DocumentServiceTest {
 		when(repository.upload(any())).thenReturn(document(1, DocumentFormat.PDF));
 		when(mapper.toDto(any())).thenReturn(new DocumentDTO("f.pdf", DocumentFormat.PDF, 3, "sha", "key-1", DocumentStatus.UPLOADED, "t", "—"));
 
-		DocumentDTO dto = service.upload(ADMIN, "f.pdf", "sha", DocumentFormat.PDF, content);
+		DocumentDTO dto = service.upload(ADMIN, "f.pdf", "sha", content);
 
 		assertEquals("key-1", dto.storageKey());
 		verify(storage).save(content);
@@ -99,8 +103,35 @@ class DocumentServiceTest {
 		when(storage.save(content)).thenReturn("key-1");
 		when(repository.upload(any())).thenThrow(new RuntimeException("db fail"));
 
-		assertThrows(RuntimeException.class, () -> service.upload(ADMIN, "f.pdf", "sha", DocumentFormat.PDF, content));
+		assertThrows(RuntimeException.class, () -> service.upload(ADMIN, "f.pdf", "sha", content));
 		verify(storage).delete("key-1");
+	}
+
+	@Test
+	@DisplayName("upload: ошибка преобразования ответа не удаляет файл после записи в БД")
+	void uploadKeepsFileAfterDbCommit() {
+		byte[] content = {1};
+		when(storage.save(content)).thenReturn("key-1");
+		when(repository.upload(any())).thenReturn(document(1, DocumentFormat.PDF));
+		when(mapper.toDto(any())).thenThrow(new IllegalStateException("mapping failed"));
+
+		assertThrows(IllegalStateException.class, () -> service.upload(ADMIN, "f.pdf", "sha", content));
+		verify(storage, never()).delete("key-1");
+	}
+
+	@Test
+	@DisplayName("upload: сбой очистки сохраняется вместе с исходной ошибкой БД")
+	void uploadKeepsDatabaseFailureWhenCleanupFails() {
+		byte[] content = {1};
+		var dbFailure = new IllegalStateException("db failed");
+		var cleanupFailure = new StorageException("cleanup failed");
+		when(storage.save(content)).thenReturn("key-1");
+		when(repository.upload(any())).thenThrow(dbFailure);
+		doThrow(cleanupFailure).when(storage).delete("key-1");
+
+		var error = assertThrows(IllegalStateException.class, () -> service.upload(ADMIN, "f.pdf", "sha", content));
+		assertSame(dbFailure, error);
+		assertSame(cleanupFailure, error.getSuppressed()[0]);
 	}
 
 	@Test
@@ -115,7 +146,7 @@ class DocumentServiceTest {
 	@DisplayName("delete: файл-сирота при ошибке storage не мешает удалению")
 	void deleteOrphanOnStorageError() {
 		when(repository.deleteByStorageKey(eq("key-1"), eq(2L))).thenReturn(true);
-		org.mockito.Mockito.doThrow(new StorageException("x")).when(storage).delete("key-1");
+		doThrow(new StorageException("x")).when(storage).delete("key-1");
 
 		service.delete("key-1", BOB);
 		verify(repository).deleteByStorageKey("key-1", 2L);
@@ -134,6 +165,26 @@ class DocumentServiceTest {
 	void findByStorageKeyNoAccess() {
 		when(repository.findByStorageKey("key-1")).thenReturn(Optional.of(document(999, DocumentFormat.PDF)));
 		assertThrows(NoPermissionException.class, () -> service.findByStorageKey("key-1", BOB));
+	}
+
+	@Test
+	void supervisorCanReadOtherOwnersButCannotDeleteThem() {
+		Principal supervisor = new Principal(3, "supervisor", Role.SUPERVISOR);
+		Document doc = document(999, DocumentFormat.PDF);
+		when(repository.findByStorageKey("key-1")).thenReturn(Optional.of(doc));
+		when(repository.deleteByStorageKey("key-1", 3L)).thenReturn(false);
+		assertSame(doc, service.findByStorageKey("key-1", supervisor));
+		assertThrows(DocumentNotFoundException.class, () -> service.delete("key-1", supervisor));
+		verify(repository, never()).deleteByStorageKey("key-1");
+	}
+
+	@Test
+	void uploadCanonicalizesHash() {
+		byte[] content = {1};
+		when(storage.save(content)).thenReturn("key-1");
+		when(repository.upload(any())).thenReturn(document(1, DocumentFormat.PDF));
+		service.upload(ADMIN, "f.pdf", "ABCDEF", content);
+		verify(repository).upload(org.mockito.ArgumentMatchers.argThat(data -> data.sha256().equals("abcdef")));
 	}
 
 	@Test
@@ -157,8 +208,8 @@ class DocumentServiceTest {
 	}
 
 	@Test
-	@DisplayName("startOcr: только PDF")
-	void startOcrOnlyPdf() {
+	@DisplayName("startOcr: DOCX не поддерживает OCR")
+	void startOcrRejectsDocx() {
 		Document doc = document(2, DocumentFormat.DOCX);
 		when(repository.findByStorageKey("key-1")).thenReturn(Optional.of(doc));
 
@@ -166,10 +217,11 @@ class DocumentServiceTest {
 		verify(ocrJobService, never()).start(any());
 	}
 
-	@Test
-	@DisplayName("startOcr: успешный запуск для PDF")
-	void startOcrOk() {
-		Document doc = document(2, DocumentFormat.PDF);
+	@ParameterizedTest
+	@EnumSource(value = DocumentFormat.class, names = {"PDF", "JPG", "PNG"})
+	@DisplayName("startOcr: PDF, JPG и PNG передаются в очередь OCR")
+	void startOcrOk(DocumentFormat format) {
+		Document doc = document(2, format);
 		when(repository.findByStorageKey("key-1")).thenReturn(Optional.of(doc));
 
 		service.startOcr("key-1", BOB);

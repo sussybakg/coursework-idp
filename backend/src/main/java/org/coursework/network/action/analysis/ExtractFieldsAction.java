@@ -33,6 +33,6 @@ public class ExtractFieldsAction implements Action {
 
 	@Override
 	public Permission getPermission() {
-		return Permission.BASIC_ANALYSIS;
+		return Permission.DOCUMENT_ANALYSIS;
 	}
 }

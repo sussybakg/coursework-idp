@@ -93,4 +93,11 @@ class MetadataValidatorTest {
 		DocumentMetadata meta = new DocumentMetadata("a.pdf", sha256Hex(content).toUpperCase(), DocumentFormat.PDF);
 		assertDoesNotThrow(() -> validator.validate(meta, content));
 	}
+
+	@Test
+	void appliesServerLimitAtBoundary() {
+		byte[] bytes = {1, 2, 3};
+		assertDoesNotThrow(() -> new MetadataValidator(3).validate(good("a.pdf", bytes), bytes));
+		assertThrows(ValidationException.class, () -> new MetadataValidator(2).validate(good("a.pdf", bytes), bytes));
+	}
 }

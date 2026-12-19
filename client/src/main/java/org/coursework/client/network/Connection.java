@@ -12,6 +12,8 @@ public interface Connection extends AutoCloseable {
 
     boolean isConnected();
 
+    default void abort() { close(); }
+
     @Override
     void close();
 }

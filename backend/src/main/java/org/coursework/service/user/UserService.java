@@ -27,12 +27,18 @@ public class UserService {
 	}
 
 	public List<UserDTO> findAll() {
-		return userRepository.findAll().stream().map(UserDTO::from).toList();
+		return userRepository.findAll().stream().map(org.coursework.mapper.user.UserMapper::toDto).toList();
 	}
 
 	public UserDTO update(String username, String newUsername, Role role, String password) {
 		String hash = password == null ? null : PasswordEncoder.encode(password);
-		return UserDTO.from(userRepository.update(username, newUsername, role, hash));
+		return org.coursework.mapper.user.UserMapper.toDto(userRepository.update(username, newUsername, role, hash));
+	}
+
+	public UserDTO update(String username, String newUsername, Role role, String password, Role actorRole) {
+		if (actorRole == Role.ADMIN) return update(username, newUsername, role, password);
+		String hash = password == null ? null : PasswordEncoder.encode(password);
+		return org.coursework.mapper.user.UserMapper.toDto(userRepository.update(username, newUsername, role, hash, actorRole));
 	}
 
 	public Optional<Principal> authenticate(String username, String password) {
@@ -45,6 +51,11 @@ public class UserService {
 
 	public void recordLogin(long id) {
 		userRepository.recordLogin(id);
+	}
+
+	public Principal deleteByUsername(String username, Role actorRole) {
+		if (actorRole == Role.ADMIN) return deleteByUsername(username);
+		return Principal.from(userRepository.deleteByUsername(username, actorRole));
 	}
 
 	public Principal deleteByUsername(String username) {

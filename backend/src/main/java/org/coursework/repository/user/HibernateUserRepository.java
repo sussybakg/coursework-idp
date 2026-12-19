@@ -71,10 +71,17 @@ public class HibernateUserRepository implements UserRepository {
 
 	@Override
 	public User deleteByUsername(String username) {
+		return deleteByUsername(username, Role.ADMIN);
+	}
+
+	@Override
+	public User deleteByUsername(String username, Role actorRole) {
 		String validated = requireUsername(username);
 		try {
 			return sessionFactory.fromTransaction(session -> {
 				User user = findUserWithLock(session, validated);
+				if (actorRole != Role.ADMIN && user.getRole() == Role.ADMIN)
+					throw new org.coursework.exception.access.NoPermissionException("Нельзя изменять или удалять администратора");
 				if (user.getRole() == Role.ADMIN) {
 					checkNotLastAdmin(session, "Нельзя удалить последнего администратора системы");
 				}
@@ -99,10 +106,19 @@ public class HibernateUserRepository implements UserRepository {
 
 	@Override
 	public User update(String username, String newUsername, Role role, String hashedPassword) {
+		return update(username, newUsername, role, hashedPassword, Role.ADMIN);
+	}
+
+	@Override
+	public User update(String username, String newUsername, Role role, String hashedPassword, Role actorRole) {
 		String validated = requireUsername(username);
 		try {
 			return sessionFactory.fromTransaction(session -> {
 				User user = findUserWithLock(session, validated);
+				if (actorRole != Role.ADMIN && user.getRole() == Role.ADMIN)
+					throw new org.coursework.exception.access.NoPermissionException("Нельзя изменять или удалять администратора");
+				if (actorRole != Role.ADMIN && role == Role.ADMIN)
+					throw new org.coursework.exception.access.NoPermissionException("Нельзя назначить роль администратора");
 				if (role != null && role != user.getRole()) {
 					if (user.getRole() == Role.ADMIN) {
 						checkNotLastAdmin(session, "Нельзя снять роль администратора с последнего администратора системы");
@@ -133,9 +149,9 @@ public class HibernateUserRepository implements UserRepository {
 	@Override
 	public void recordLogin(long id) {
 		try {
-			sessionFactory.inTransaction(session -> session.createMutationQuery(
-			    "update User set lastLogin = :time where id = :id and (lastLogin is null or lastLogin < :time)")
-			    .setParameter("id", id).setParameter("time", Instant.now()).executeUpdate());
+			sessionFactory.inTransaction(
+			    session -> session.createMutationQuery("update User set lastLogin = :time where id = :id and (lastLogin is null or lastLogin < :time)")
+			        .setParameter("id", id).setParameter("time", Instant.now()).executeUpdate());
 		} catch (Exception e) {
 			throw new RepositoryException("Не удалось сохранить время входа", e);
 		}

@@ -30,7 +30,7 @@ public class UploadDocumentAction implements Action {
 		DocumentMetadata metadata = mapper.readMetadata(request);
 		byte[] content = request.payload();
 		validator.validate(metadata, content);
-		DocumentDTO document = service.upload(context.principal(), metadata.filename(), metadata.sha256(), metadata.format(), content);
+		DocumentDTO document = service.upload(context.principal(), metadata.filename(), metadata.sha256(), content);
 		log.info("Загружен документ с storageKey = {}", document.storageKey());
 		return DispatchResult.success(request, "Документ " + document.originalFilename() + " успешно сохранен", mapper.storageKeyToJson(document.storageKey()));
 	}

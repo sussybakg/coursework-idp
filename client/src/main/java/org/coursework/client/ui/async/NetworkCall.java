@@ -25,23 +25,23 @@ public class NetworkCall {
             busy.accept(false);
             onSuccess.accept(result);
         }, error -> {
-            if (Errors.isConnectionLost(error)) {
-                navigator.showLogin("Соединение потеряно, войдите снова");
-            } else {
-                busy.accept(false);
-                errorSink.accept(Errors.describe(error));
-            }
+            busy.accept(false);
+            showFailure(error);
         });
     }
 
     public <T> void runQuiet(Supplier<T> work, Consumer<T> onSuccess, Runnable onFailure) {
         executor.run(work, onSuccess, error -> {
-            if (Errors.isConnectionLost(error)) {
-                navigator.showLogin("Соединение потеряно, войдите снова");
-            } else {
-                onFailure.run();
-                errorSink.accept(Errors.describe(error));
-            }
+            onFailure.run();
+            showFailure(error);
         });
+    }
+
+    private void showFailure(Throwable error) {
+        if (Errors.isConnectionLost(error)) {
+            navigator.showLogin(Errors.describe(error) + ". Войдите снова.");
+        } else {
+            errorSink.accept(Errors.describe(error));
+        }
     }
 }

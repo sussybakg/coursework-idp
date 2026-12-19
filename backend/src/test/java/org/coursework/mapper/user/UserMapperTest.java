@@ -32,7 +32,7 @@ class UserMapperTest {
 	@DisplayName("Все поля переносятся в DTO")
 	void allFields() {
 		User user = user(42, "alice", Role.ADMIN);
-		UserDTO dto = UserDTO.from(user);
+		UserDTO dto = UserMapper.toDto(user);
 		assertEquals(42L, dto.id());
 		assertEquals("alice", dto.username());
 		assertEquals("ADMIN", dto.role());
@@ -42,7 +42,7 @@ class UserMapperTest {
 	@DisplayName("Роль берётся из roleEntity.code")
 	void roleFromCode() {
 		User user = user(1, "bob", Role.ANALYST);
-		assertEquals("ANALYST", UserDTO.from(user).role());
+		assertEquals("ANALYST", UserMapper.toDto(user).role());
 	}
 
 	@Test

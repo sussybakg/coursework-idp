@@ -9,13 +9,13 @@ import org.coursework.exception.document.DocumentNotFoundException;
 import org.coursework.exception.document.StorageException;
 import org.coursework.exception.request.BadRequestException;
 import org.coursework.mapper.document.DocumentMapper;
+import org.coursework.model.dto.document.DocumentStatusDTO;
 import org.coursework.model.dto.document.DocumentContent;
 import org.coursework.model.dto.document.DocumentDTO;
 import org.coursework.model.dto.document.NewDocument;
 import org.coursework.model.dto.user.Principal;
 import org.coursework.model.entity.document.Document;
 import org.coursework.model.enums.document.DocumentFormat;
-import org.coursework.model.enums.document.DocumentStatus;
 import org.coursework.model.enums.user.Role;
 import org.coursework.repository.document.DocumentRepository;
 import org.coursework.storage.DocumentStorage;
@@ -35,14 +35,22 @@ public class DocumentService {
 		this.ocrJobService = ocrJobService;
 	}
 
-	public DocumentDTO upload(Principal principal, String originalFilename, String sha256, DocumentFormat format, byte[] content) {
-		String storageKey = storage.save(content);
-		NewDocument data = new NewDocument(principal.id(), originalFilename, format, content.length, sha256, storageKey);
-		try {
-			return mapper.toDto(repository.upload(data));
-		} catch (RuntimeException e) {
-			storage.delete(storageKey);
-			throw e;
+	public DocumentDTO upload(Principal principal, String originalFilename, String sha256, byte[] content) {
+		synchronized (storage) {
+			String storageKey = storage.save(content);
+			NewDocument data = new NewDocument(principal.id(), originalFilename, content.length, sha256.strip().toLowerCase(java.util.Locale.ROOT), storageKey);
+			Document saved;
+			try {
+				saved = repository.upload(data);
+			} catch (RuntimeException e) {
+				try {
+					storage.delete(storageKey);
+				} catch (StorageException cleanupFailure) {
+					e.addSuppressed(cleanupFailure);
+				}
+				throw e;
+			}
+			return mapper.toDto(saved);
 		}
 	}
 
@@ -58,12 +66,12 @@ public class DocumentService {
 	}
 
 	public List<DocumentDTO> findAll(Principal principal) {
-		List<Document> documents = isAdmin(principal) ? repository.findAll() : repository.findAll(principal.id());
+		List<Document> documents = canViewAll(principal) ? repository.findAll() : repository.findAll(principal.id());
 		return documents.stream().map(mapper::toDto).toList();
 	}
 
 	public List<DocumentDTO> findDuplicates(Principal principal) {
-		List<Document> documents = isAdmin(principal) ? repository.findDuplicates() : repository.findDuplicates(principal.id());
+		List<Document> documents = canViewAll(principal) ? repository.findDuplicates() : repository.findDuplicates(principal.id());
 		return documents.stream().map(mapper::toDto).toList();
 	}
 
@@ -79,20 +87,24 @@ public class DocumentService {
 		return new DocumentContent(document, storage.read(document.getStorageKey()));
 	}
 
-	public DocumentStatus getDocumentStatus(String storageKey, Principal principal) {
-		return (isAdmin(principal) ? repository.getDocumentStatus(storageKey) : repository.getDocumentStatus(storageKey, principal.id()))
+	public DocumentStatusDTO getDocumentStatus(String storageKey, Principal principal) {
+		return (canViewAll(principal) ? repository.getDocumentStatus(storageKey) : repository.getDocumentStatus(storageKey, principal.id()))
 		    .orElseThrow(() -> new DocumentNotFoundException("Документ не найден"));
 	}
 
 	public void startOcr(String storageKey, Principal principal) {
 		Document document = findByStorageKey(storageKey, principal);
-		if (document.getFormat() != DocumentFormat.PDF)
-			throw new BadRequestException("OCR доступен только для формата PDF");
+		if (document.getFormat() != DocumentFormat.PDF && !document.getFormat().isImage())
+			throw new BadRequestException("OCR доступен для PDF, JPG и PNG");
 		ocrJobService.start(document);
 	}
 
 	private boolean hasAccess(Document document, Principal principal) {
-		return isAdmin(principal) || principal.id() == document.getOwner().getId();
+		return canViewAll(principal) || principal.id() == document.getOwner().getId();
+	}
+
+	private boolean canViewAll(Principal principal) {
+		return isAdmin(principal) || principal.role() == Role.SUPERVISOR;
 	}
 
 	private boolean isAdmin(Principal principal) {
